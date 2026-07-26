@@ -1,10 +1,12 @@
 import { mapGraph } from "./mapgraph.js"
+import { similarity_mapGraph } from "./similarityNetworks/similarity_mapgraph.js";
 
 let mapisinit = false;
 
 let map;
 
 async function init() {
+    $("#map-container").html("");
     map = new L.Map("map-container", { zoomControl: false, dragging: true, zoomSnap: 0.05, zoomAnimation: false, fadeAnimation: false }).setView([48.029, 10.180], 7);
     
     const tiles = new L.TileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -21,13 +23,18 @@ async function init() {
     mapisinit = true;
 }
 
-async function initMap(graphData, snaMetricsNode, snaMetricsEdge, communities) {
+
+async function initMap(graphData, snaMetricsNode, snaMetricsEdge, communities, graphtype, filterEdgeWeight) {
     if (!mapisinit) await init();
 
     $("#map-container svg g").empty();
-    let svg = d3.select("#map-container").select("svg");
+    let svg = d3.select("#map-container").select("svg").attr("id","network-map");
 
-    let svgGraph = mapGraph(graphData, svg, map, snaMetricsNode, snaMetricsEdge, communities);
+    if (graphtype == "_sim") {
+        let svgGraph = await similarity_mapGraph(graphData, svg, map, snaMetricsNode, snaMetricsEdge, communities, filterEdgeWeight);
+    } else {
+        let svgGraph = await mapGraph(graphData, svg, map, snaMetricsNode, snaMetricsEdge, communities);
+    }
 }
 
 export { initMap }

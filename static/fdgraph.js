@@ -62,6 +62,7 @@ function fdGraph(
         .alphaMin(0.001);
 
     const svg = d3.create("svg")
+        .attr("id","network")
         .attr("width", "100%")
         .attr("height", "100%")
         .attr("viewBox", [0, 0, width, height])

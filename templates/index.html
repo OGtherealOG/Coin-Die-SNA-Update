@@ -21,6 +21,20 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/2.0.0-alpha/leaflet-global.js"
         integrity="sha512-hmPv7CCD+5RTbt5vJM/c+Myjwc26rnmEOsOoFT0Re9tcohWwR96Yg7k9fJnYkcEouCTDFLG44WouAqiLcHlk5Q=="
         crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+	<script src="https://unpkg.com/d3-force-3d"></script>
+	<script src="https://unpkg.com/dom-to-image@2.6.0/dist/dom-to-image.min.js"></script>
+	<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+	<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+	<script type="importmap">
+			{
+				"imports": {
+					"three": "https://cdn.jsdelivr.net/npm/three@0.183.1/build/three.module.js",
+					"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.183.1/examples/jsm/"
+				}
+			}
+		</script>
+
 
     <script type="module" src="{{ url_for('static', filename='main.js') }}"></script>
 </head>
@@ -28,17 +42,39 @@
 <body class="white">
     <div>
         <div id="main-pages">
+			<div id="layer-comparison-container" style="height: 100vh; width: 100%; z-index: 1; padding: 64px 32px 32px 32px; overflow: scroll; display: none;">
+				<div class="flex" style="justify-content: space-between;">
+                    <h2 style="margin-bottom: 10px;">Layer comparison</h2>
+					<div class="flex">
+						<div id="runId-multilayer-container"></div>
+						<div id="avrvfilter-multilayer-container"></div>
+                        <div style="margin-top:6px;margin-right:6px"><i class="fa-solid fa-check" id="multilayer-check" style="display: none;"></i>
+						<i class="fa-solid fa-spinner fa-spin" id="multilayer-spinner" style="display: none;"></i></div>
+						<button class="primary" id="start-multilayer-analysis">Start Multilayer Similarity Analysis</button>
+					</div>
+				</div>
+				<div id="analysis-config"></div>
+				<div id="multilayer-analysis-results" class="list" style="flex-direction:column;">
+				</div>
+			</div>
+			<div id="multilayer-network-container" style="height: 100vh; width: 100%; z-index:1; display: none;">
+			</div>
             <div id="graph-container" style="height: 100vh; width: 100%; z-index: 1; display: none;"></div>
             <div id="map-container" style="height: 100vh; width: 100%; z-index: 2;"></div>
             <div id="analysis-data-container"
                 style="height: 100vh; width: 100%; z-index: 1; padding: 64px 32px 32px 32px; overflow: scroll; display: none;">
                 <div class="flex" style="justify-content: space-between;">
                     <h2 style="margin-bottom: 8px;">Analysis Data</h2>
-                    <div>
-                        <i class="fa-solid fa-spinner fa-spin" id="sna-spinner" style="display: none;"></i>
-                        <i class="fa-solid fa-check" id="sna-check" style="display: none;"></i>
-                        <button class="primary" id="start-sna">Start SNA Pipeline</button>
-                    </div>
+					<div>
+						<div>
+							<button class="plain" id="sna-pipeline-settings" style="padding: 6px 12px;"><i
+									class="fa-solid fa-gear" style="padding-right:4px"></i>Network configuration & filter</button>
+							<i class="fa-solid fa-spinner fa-spin" id="sna-spinner" style="display: none;"></i>
+							<i class="fa-solid fa-check" id="sna-check" style="display: none;"></i>
+							<button class="primary" id="start-sna">Start SNA Pipeline</button>
+						</div>
+						<div id="change-note" style="margin-top:8px"></div>
+					</div>
                 </div>
                 <p>
                     Coin die data is expected to be in form of a json file containing coin id and die id (string or
@@ -59,6 +95,10 @@
             </div>
             <div id="tabbar">
                 <div class="flex">
+				    <button class="tab" id="multilayer-analysis-btn"><i class="fa-solid fa-chart-line"></i>Multilayer Analysis
+						</button>
+					<button class="tab" id="multilayer-network-btn"><i class="fa-solid fa-layer-group"></i>Multilayer Network
+						</button>
                     <button class="tab" id="force-graph-btn"><i class="fa-solid fa-circle-nodes"></i>Force
                         Graph</button>
                     <button class="tab active" id="map-graph-btn"><i class="fa-solid fa-map-location-dot"></i>Map
@@ -72,50 +112,70 @@
             </div>
             <div id="toolbar">
                 <div class="flex" style="align-items: center;">
-                    <div style="padding: 0 4px; position: relative;">
-                        <select id="avrvfilter" name="avrvfilter" style="width: 80px;">
-                            <option value="">Av + Rv</option>
-                            <option value="a">Av</option>
-                            <option value="r">Rv</option>
+					<div id="graphtype-container" style="position: relative;">
+                        <select id="graphtype" name="graphtype" style="width: auto; min-width: fit-content; padding-right: 35px">
+						    <option value="_sim">Similarity network</option>
+                            <option value="">Findspots + Cluster</option>
                         </select>
-                        <i class="fa-solid fa-chevron-down" style="position: absolute; right: 16px; top: 6px; pointer-events: none;"></i>
+                        <i class="fa-solid fa-chevron-down" style="position: absolute; right: 15px; top: 7px; pointer-events: none;"></i>
                     </div>
-                    <div style="height: 32px; padding: 0 8px;">
-                        <div class="flex" style="font-size: 10px; justify-content: space-around; line-height: 1;">
-                            <label>X</label>
-                            <label>A</label>
-                            <label>B</label>
-                            <label>C</label>
-                            <label>D</label>
-                            <label>E</label>
-                            <label>F</label>
-                            <label>G</label>
-                            <label>H</label>
-                            <label>P</label>
-                            <label>U</label>
-                        </div>
-                        <div>
-                            <input type="range" id="time-control" name="time" list="times" min="0" max="10" step="1"
-                                value="0" style="width: 200px;">
-                            <datalist id="times">
-                                <option value="0" label="X"></option>
-                                <option value="1" label="A"></option>
-                                <option value="2" label="B"></option>
-                                <option value="3" label="C"></option>
-                                <option value="4" label="D"></option>
-                                <option value="5" label="E"></option>
-                                <option value="6" label="F"></option>
-                                <option value="7" label="G"></option>
-                                <option value="8" label="H"></option>
-                                <option value="9" label="Prot"></option>
-                                <option value="10" label="undefined"></option>
-                            </datalist>
-                        </div>
-                    </div>
+                    <div style="position: relative;" id="avrvfilter-container"></div>
+                    <div style="height: 32px; padding: 0 8px;" id="layer-filter-container"></div>
                 </div>
             </div>
+			<div id="filter-container">
+				<div id="filter-elements">
+					<div id="filter-bar" style="display:flex; flex-direction:row;">
+						<div style="padding-left: 4px; position: relative;" id="runId-container"></div>
+						<div class="flex" style="align-items: center;">
+							<label for="edgeweight">Min. egde weight (visual filter):</label>
+								<div style="height: 32px; padding: 0 8px;">
+									<div class="flex" style="font-size: 10px; justify-content: space-around; line-height: 1;">
+										<label>0.0</label>
+										<label>0.1</label>
+										<label>0.2</label>
+										<label>0.3</label>
+										<label>0.4</label>
+										<label>0.5</label>
+										<label>0.6</label>
+										<label>0.7</label>
+										<label>0.8</label>
+										<label>0.9</label>
+										<label>1.0</label>
+									</div>
+									<div>
+										<input type="range" id="edgeweight" name="edge" list="edges_thr" min="0" max="1" step="0.1"
+											value="0" style="width: 220px;">
+										<datalist id="edges_thr">
+											<option value="0"></option>
+											<option value="0.1"></option>
+											<option value="0.2"></option>
+											<option value="0.3"></option>
+											<option value="0.4"></option>
+											<option value="0.5"></option>
+											<option value="0.6"></option>
+											<option value="0.7"></option>
+											<option value="0.8"></option>
+											<option value="0.9"></option>
+											<option value="1"></option>
+										</datalist>
+									</div>
+								</div>
+						</div>
+						<div id="visualization-info" style="display:none;"></div>
+					</div>
+					<div style="margin-top:8px; width:fit-content;">
+						<button class="primary" id="network-stats">Network legend & statistics</button>
+						<button class="primary" id="network-legend" style="display:none;">Network legend & settings</button>						
+					</div>
+				</div>
+				<div>
+					<button class="primary" id="download-network" style="width:fit-content;">Download image</button>
+				</div>
+			</div>
         </div>
-
+		
+		
         <div id="inspector-container" style="display: none;">
             <div id="inspector">
                 <div class="flex">
@@ -135,6 +195,29 @@
                         </div>
                         <div id="inspector-comparison"></div>
                     </div>
+                </div>
+            </div>
+        </div>
+		
+		<div id="settings-container" style="display: none;">
+            <div id="settings">
+                <div class="flex">
+                    <div id="settings-header" class="flex">
+                        <h1 id="settings-heading">Settings</h1>
+						<div id="settings-tabbar"></div>
+                        <button class="plain" id="close-settings" style="padding: 6px; width: 32px; height: 32px;">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <div id="settings-body">
+                        <div id="settings-section"></div>
+                    </div>
+					<button class="primary" id="reload-sna-settings" style="display:none;margin:8px">Save & reload
+						<i class="fa-solid fa-spinner fa-spin" id="reload-spinner" style="display: none;"></i>
+					</button>
+					<button class="primary" id="save-sna-settings" style="display:none;margin:8px">Save settings
+						<i class="fa-solid fa-check" id="save-check" style="display: none;"></i>
+					</button>
                 </div>
             </div>
         </div>

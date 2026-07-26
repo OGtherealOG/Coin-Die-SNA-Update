@@ -18,6 +18,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 function mapGraph(
     data, svg, map, snaMetricsNode, snaMetricsEdge, communities
 ) {
+    map.setView([48.029, 10.180], 7);
+    
     const color = d3.scaleOrdinal(["Findspot", "Clusterr", "Clustera"], ["#0ec253ff", "#1c4ee4ff", "#08b7dfff"]);
     const colorLinks = d3.scaleOrdinal(d3.quantize(d3.interpolateTurbo, communities.length + 1));
 

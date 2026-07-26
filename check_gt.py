@@ -37,7 +37,17 @@ def get_cluster_assignments_csv(cluster_csv, side="r"):
     clusters_raw = {}
     with open(cluster_csv, "r") as cluster_file:
         _ = next(cluster_file)
-        dialect = csv.Sniffer().sniff(cluster_file.read(1024)) # Reads the first 1024 Bytes, to get the dialect
+        try:
+            dialect = csv.Sniffer().sniff(cluster_file.read(1024)) # Reads the first 1024 Bytes, to get the dialect
+        except csv.Error:
+            class Fallback(csv.Dialect):
+                delimiter = ";"
+                quotechar = '"'
+                escapechar = None
+                doublequote = True
+                skipinitialspace = False
+                lineterminator = "\n"
+                quoting = csv.QUOTE_MINIMAL
         cluster_file.seek(0) # Setting the pointer back to the start
         cluster_reader = csv.reader(cluster_file, dialect)
         for row in cluster_reader:
@@ -134,7 +144,7 @@ def check_gt(cluster_pred, cluster_true):
     return ri_score, ari_score, ami_score
 
 
-def check_gt_file(pred_file, coin_side):
+def check_gt_file(config, pred_file, coin_side):
     cluster_imagecluster = get_cluster_assignments_json(pred_file)
     try:
         cluster_gt_neuses = get_cluster_assignments_csv(config['paths']['die_ground_truth'], side=coin_side)

@@ -2,6 +2,7 @@ import os
 import json
 import requests
 import re
+import time
 
 CACHE_FILE = "cache/location_cache_geojson.json"
 CACHE_DIR = os.path.dirname(CACHE_FILE) # Extract the directory path "cache"
@@ -40,6 +41,8 @@ def get_findspot_geojson(findspot):
         "User-Agent": "coin-die-sna/0.1"
     }
     response = requests.get(url, params=params, headers=headers)
+    time.sleep(1.5) # Avoid 'Too Many Requests' error (429)
+
     if response.status_code == 200:
         res_data = response.json()
         cache[findspot] = res_data

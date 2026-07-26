@@ -16,14 +16,25 @@ def social_network_analysis_pipeline(filterTime="X", filterAvRv=""):
     folder = filterTime + "_" + filterAvRv
     print(10 * "=", "[" + folder + "] Starting SNA Pipeline", 10 * "=")
 
+    mapping = {"P": "Prot", "U": "undefined"}
+    filterTime = mapping.get(filterTime, filterTime)
+
+    analysis_file_a = config_manager.get_current_analysis_file("a")
+    analysis_file_r = config_manager.get_current_analysis_file()
+
+
     # Graph Construction
-    if filterAvRv == "":
-        nodes, edges = construct_graph_both_sides(config_manager.get_current_analysis_file(),
-                                                  config_manager.get_current_analysis_file('a'))
-    elif filterAvRv == "a":
-        nodes, edges = construct_graph(config_manager.get_current_analysis_file('a'), "a")
-    elif filterAvRv == "r":
-        nodes, edges = construct_graph(config_manager.get_current_analysis_file(), "r")
+    if filterAvRv == "" and analysis_file_r and analysis_file_a:
+        nodes, edges = construct_graph_both_sides(analysis_file_r, analysis_file_a)
+    elif filterAvRv == "a" and analysis_file_a:
+        nodes, edges = construct_graph(analysis_file_a, "a")
+    elif filterAvRv == "r" and analysis_file_r:
+        nodes, edges = construct_graph(analysis_file_r, "r")
+    else:
+        print("[" + folder + "] Graph construction failed. No cluster file")
+        return
+
+
     print("[" + folder + "] Graph construction done")
 
     # Social Network Analysis

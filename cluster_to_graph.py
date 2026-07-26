@@ -12,16 +12,29 @@ import matplotlib.pyplot as plt
 import io
 
 
-config_manager = ConfigManager('Coin-Die-SNA-Interface/config/config.json')
-config = config_manager.config
+# config_manager = ConfigManager('Coin-Die-SNA-Interface/config/config.json')
+# config = config_manager.config
 
 
 def get_findspots():
     """Returns { findspot: (coin_count, type) } dict"""
+    config_manager = ConfigManager('Coin-Die-SNA-Interface/config/config.json')
+    config = config_manager.config
     findspots = dict()
     with open(config['paths']['findspot_data'], "r") as numisdata_file:
         _ = next(numisdata_file)
-        dialect = csv.Sniffer().sniff(numisdata_file.read(1024))
+        try:
+            dialect = csv.Sniffer().sniff(numisdata_file.read(1024), delimiters=";,")
+        except csv.Error:
+            class Fallback(csv.Dialect):
+                delimiter = ";"
+                quotechar = '"'
+                escapechar = None
+                doublequote = True
+                skipinitialspace = False
+                lineterminator = "\n"
+                quoting = csv.QUOTE_MINIMAL
+            dialect = Fallback()
         numisdata_file.seek(0)
         numisdata = csv.reader(numisdata_file, dialect)
         for row in numisdata:
@@ -37,10 +50,23 @@ def get_findspots():
 
 def get_coin_findspots():
     """Returns { coind_id: findspot } dict"""
+    config_manager = ConfigManager('Coin-Die-SNA-Interface/config/config.json')
+    config = config_manager.config
     coin_findspots = {}
     with open(config['paths']['findspot_data'], "r") as numisdata_file:
         _ = next(numisdata_file)
-        dialect = csv.Sniffer().sniff(numisdata_file.read(1024))
+        try:
+            dialect = csv.Sniffer().sniff(numisdata_file.read(1024), delimiters=";,")
+        except csv.Error:
+            class Fallback(csv.Dialect):
+                delimiter = ";"
+                quotechar = '"'
+                escapechar = None
+                doublequote = True
+                skipinitialspace = False
+                lineterminator = "\n"
+                quoting = csv.QUOTE_MINIMAL
+            dialect = Fallback()
         numisdata_file.seek(0)
         numisdata = csv.reader(numisdata_file, dialect)
         for row in numisdata:
@@ -115,6 +141,8 @@ def get_cluster_times(clusters, side):
     Return { cluster_id: allen_type }
     clusters: { cluster_id : [coin_id] }
     """
+    config_manager = ConfigManager('Coin-Die-SNA-Interface/config/config.json')
+    config = config_manager.config
     folder = config["paths"]["images_reverse"] if side == "r" else config["paths"]["images_obverse"]
 
     img_paths = glob.glob(folder + "/**/*")

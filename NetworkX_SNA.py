@@ -9,8 +9,8 @@ from networkx.algorithms.community import greedy_modularity_communities
 
 from config.config_manager import ConfigManager
 
-config_manager = ConfigManager('Coin-Die-SNA-Interface/config/config.json')
-cache_dir = config_manager.config["paths"]["cache_dir"]
+# config_manager = ConfigManager('Coin-Die-SNA-Interface/config/config.json')
+# cache_dir = config_manager.config["paths"]["cache_dir"]
 
 
 def shorten_edges(edge_list):
@@ -65,8 +65,6 @@ def create_graph(edge_list, node_list, remove_low_degree_clusters, filter=[]):
         removal_filter = [entry for entry, attributes in network_graph.nodes(data=True) if attributes.get("type") == "Cluster" and attributes.get("time_frame") not in filter]
         network_graph.remove_nodes_from(removal_filter)
 
-    
-
     return network_graph
 
 
@@ -111,8 +109,11 @@ def network_analysis(graph, save_directory):
         key = tuple(sorted((a, b)))
         sna_edge_metrics.append({"From": a, "To": b, "edge_betweeness_centrality": edge_betweeness_centrality.get(key, 0), "edge_load_centrality": edge_load_centrality.get(key, 0)})
 
-    base_output_path = os.path.join(cache_dir, "SNA_results",
-        config_manager.get_combined_analysis_file_name(), save_directory)
+    #base_output_path = os.path.join(cache_dir, "SNA_results",
+    #    config_manager.get_combined_analysis_file_name(), save_directory)
+    config_manager = ConfigManager('Coin-Die-SNA-Interface/config/config.json')
+    cache_dir = config_manager.config["paths"]["cache_dir"]
+    base_output_path = os.path.join(cache_dir, config_manager.get_combined_analysis_file_name(), "SNA_results", save_directory)
     node_path = os.path.join(base_output_path, "node_sna_metrics.json")
     edge_path = os.path.join(base_output_path, "edge_sna_metrics.json")
     os.makedirs(os.path.dirname(node_path), exist_ok=True)
@@ -127,13 +128,17 @@ def network_analysis(graph, save_directory):
 def get_subgraphs(graph, save_directory):
     """Searches and saves communities found in a NetworkX chart."""
 
-    directory = f"{cache_dir}/subgraphs/{config_manager.get_combined_analysis_file_name()}"
+    #directory = f"{cache_dir}/subgraphs/{config_manager.get_combined_analysis_file_name()}"
+    config_manager = ConfigManager('Coin-Die-SNA-Interface/config/config.json')
+    cache_dir = config_manager.config["paths"]["cache_dir"]
+    directory = f"{cache_dir}/{config_manager.get_combined_analysis_file_name()}/subgraphs"
     full_directory = os.path.join(directory, save_directory)
     os.makedirs(os.path.dirname(full_directory), exist_ok=True)
 
-    if os.path.exists(full_directory):
-        shutil.rmtree(full_directory)  # removes all contents
-    os.makedirs(full_directory)
+    #if os.path.exists(full_directory):
+    #    shutil.rmtree(full_directory)  # removes all contents
+    #os.makedirs(full_directory)
+    os.makedirs(full_directory, exist_ok=True)
 
     communities = list(greedy_modularity_communities(graph))
     communities = [community for community in communities if len(community) > 1]
@@ -165,9 +170,14 @@ def export_graph(graph, save_directory):
     """Export a NetworkX chart"""
     data1 = nx.node_link_data(graph, edges="edges")
     json_graph = json.dumps(data1, indent=4)
-    directory = os.path.join(f"{cache_dir}/graph_export/",
+    #directory = os.path.join(f"{cache_dir}/graph_export/",
+    #                         config_manager.get_combined_analysis_file_name(),
+    #                         save_directory, "networkx_export.json")
+    config_manager = ConfigManager('Coin-Die-SNA-Interface/config/config.json')
+    cache_dir = config_manager.config["paths"]["cache_dir"]
+    directory = os.path.join(f"{cache_dir}/",
                              config_manager.get_combined_analysis_file_name(),
-                             save_directory, "networkx_export.json")
+                             "graph_export/", save_directory, "networkx_export.json")
 
     os.makedirs(os.path.dirname(directory), exist_ok=True)
 

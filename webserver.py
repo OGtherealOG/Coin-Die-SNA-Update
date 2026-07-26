@@ -1,5 +1,6 @@
 import os
 import sys
+import glob
 import traceback
 
 # Set the submodule path for all subsequent imports in this process
@@ -7,9 +8,18 @@ SUBMODULE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Coin-
 if SUBMODULE_PATH not in sys.path:
     sys.path.insert(0, SUBMODULE_PATH)
 
+# Set the submodule path for all subsequent imports in this process
+NETWORK_SUBMODULE_PATH =  os.path.join(os.path.dirname(os.path.abspath(__file__)), "Coin-Die-MultiSimNet")
+if NETWORK_SUBMODULE_PATH not in sys.path:
+    sys.path.insert(0, NETWORK_SUBMODULE_PATH)
+
+
+
 from flask import Flask, render_template, jsonify, request, send_file
 import json
 import glob
+import re
+import copy
 from check_gt import check_gt_file
 from main import social_network_analysis_pipeline
 from cluster_to_graph import imagecluster_get_cluster, get_coin_findspots, map_clusters_to_findspots, plot_coint_per_die, map_findspots_to_clusters
@@ -17,6 +27,7 @@ from findspot_geolocation import get_findspot_osmtypeid
 from config.config_manager import ConfigManager
 from data_utils import find_file
 from visualization.visualization_wrapper import VisualizationWrapper
+from multi_sim_net import run_multi_sim_net, data_attributes
 
 
 app = Flask(__name__)
@@ -35,21 +46,32 @@ def graphdata_api():
     Query Params:
         filterTime (str): Time period filter (default: "X").
         filterAvRv (str): Side filter (default: "").
-
+        filterGraphType (str): Graph type filter (default: "").
+        filterRunId (str): RunID filter (default: "").
+        
     Returns:
         Response: JSON object containing the graph data ('nodes' and 'edges') for visualization.
                   Returns empty structure if the file does not exist.
     """
     filterTime = request.args.get("filterTime", "X")
     filterAvRv = request.args.get("filterAvRv", "")
+    filterGraphType = request.args.get("filterGraphType", "")
+    filterRunId = request.args.get("filterRunId", "")
 
-    file_path = (f"{cache_dir}/graph_export/{config_manager.get_combined_analysis_file_name()}/"
-                 f"{filterTime}_{filterAvRv}/networkx_export.json")
+    if filterGraphType == "":
+        subdir = config_manager.get_combined_analysis_file_name()
+    else:
+        subdir = "*"
 
-    if not os.path.exists(file_path):
-        # Prevent crash if SNA pipeline hasn't run yet for this combination
-        print(f"Graph file not found: {file_path}. Did the SNA pipeline run?")
+    file_path_pattern = os.path.join(cache_dir, subdir, "graph_export", f"{filterTime}_{filterAvRv}", f"networkx_export{filterGraphType}{filterRunId}.json")
+    matching_files = glob.glob(file_path_pattern)
+
+    if not matching_files:
+         # Prevent crash if SNA pipeline hasn't run yet for this combination
+        print(f"Graph file not found for: {file_path_pattern}. Did the SNA pipeline run?")
         return jsonify({"nodes": [], "edges": []})
+    
+    file_path = matching_files[0]
 
     with open(file_path, "r") as f:
         try:
@@ -80,17 +102,31 @@ def analysislist_api():
 
     config = config_manager.config
 
-    analysis_files = config_manager.get_coin_die_analysis_files()
+    analysis_files = []
+    if config_manager.get_output_dir() != os.path.join(os.path.dirname(os.path.abspath(__file__))) and config_manager.get_output_dir() != "":
+        analysis_files = config_manager.get_coin_die_analysis_files()
+    analysis_files.insert(0,("","No cluster file"))
 
     for path, name in analysis_files:
-        side = "r" if ("reverse" in name) else "a"
-        ri, ari, ami = check_gt_file(path, side)
+        ri, ari, ami = 0, 0, 0
+        if path != "":
+            side = "r" if ("reverse" in name) else "a"
+            ri, ari, ami = check_gt_file(config, path, side)
 
         selected = ""
-        if config.get("paths", {}).get("dataset-reverse") == name:
-            selected = "r"
-        if config.get("paths", {}).get("dataset-obverse") == name:
-            selected = "a"
+        if name == "No cluster file" and (config.get("paths", {}).get("dataset-reverse") == "" or not any(t[1] == config.get("paths", {}).get("dataset-reverse") for t in analysis_files)):
+            selected += "r"
+            config_manager.set_config_value(f'paths.dataset-reverse', "")
+            config_manager.save_config()
+        elif config.get("paths", {}).get("dataset-reverse") == name:
+            selected += "r"
+
+        if name == "No cluster file" and (config.get("paths", {}).get("dataset-obverse") == "" or not any(t[1] == config.get("paths", {}).get("dataset-obverse") for t in analysis_files)):
+            selected += "a"
+            config_manager.set_config_value(f'paths.dataset-obverse', "")
+            config_manager.save_config()
+        elif config.get("paths", {}).get("dataset-obverse") == name:
+            selected += "a"
 
         analysis_list.append((name, ri, ari, selected, ami))
 
@@ -125,10 +161,51 @@ def config_set_api():
     key = data.get("key")
     value = data.get("value")
 
-    config_manager.set_config_value(f'paths.{key}', value)
-    config_manager.save_config()
+    if key is not None and value is not None:
+        config_manager.set_config_value(f'paths.{key}', value)
+        config_manager.save_config()
 
-    return jsonify({"text": "ok"})
+        return jsonify({"text": "ok"})
+    return jsonify({"text":"failed: missing data"}), 400
+
+
+@app.route("/configsetNetwork", methods=["POST"])
+def config_set_networksettings_api():
+    """
+    API endpoint to update a specific network configuration value.
+
+    Expects a JSON payload with:
+    - key (str): The configuration key (relative to 'network_settings').
+    - value (str): The new value to set.
+
+    Returns:
+        Response: JSON confirmation {"text": "ok"}.
+    """
+    data = json.loads(request.data)
+    key = data.get("key")
+    value = data.get("value")
+    
+    if key is not None and value is not None:
+        if value == "false":
+            value = False
+        elif value == "true":
+            value = True
+        elif key == "edge_weight_threshold":
+            try:
+                value = float(value)
+            except ValueError:
+                pass
+        elif key == "n_perm" or key == "min_objects_per_node":
+            try:
+                value = int(float(value))
+            except ValueError:
+                pass
+
+        config_manager.set_config_value(f'network_settings.{key}', value)
+        config_manager.save_config()
+
+        return jsonify({"text": "ok"})
+    return jsonify({"text":"failed: missing data"}), 400
 
 
 @app.route("/snapipeline", methods=["POST"])
@@ -166,6 +243,8 @@ def start_sna_pipeline_all():
     runs the analysis for each combination sequentially. Errors in individual runs are logged
     but do not stop the entire process.
 
+    Retrieves and set default config data and calculates the similarity networks from submodule.
+
     Returns:
         Response: JSON confirmation message when all pipelines have finished.
     """
@@ -183,7 +262,37 @@ def start_sna_pipeline_all():
                 # Print a separator for clarity
                 print("-" * 50)
 
-    return jsonify({"text": "All SNA Piplines finished"})
+    # Get the network config for similarity networks
+    output_dir = config_manager.get_output_dir()
+    analysis_file_a = config_manager.get_current_analysis_file("a")
+    analysis_file_r = config_manager.get_current_analysis_file("r")
+    analysis_files = config_manager.get_combined_analysis_file_name()
+    
+    network_config = copy.deepcopy(config_manager.config)
+    if network_config["paths"]["dataset-obverse"] == None or output_dir == None or analysis_file_a == None:
+        network_config["paths"]["dataset-obverse"] = ""
+    elif network_config["paths"]["dataset-obverse"] != "" and not os.path.isabs(network_config["paths"]["dataset-obverse"]):
+        network_config["paths"]["dataset-obverse"] = os.path.join(output_dir, analysis_file_a)
+    if network_config["paths"]["dataset-reverse"] == None or output_dir == None or analysis_file_r == None:
+        network_config["paths"]["dataset-reverse"] = ""
+    elif network_config["paths"]["dataset-reverse"] != "" and not os.path.isabs(network_config["paths"]["dataset-reverse"]):
+        network_config["paths"]["dataset-reverse"] = os.path.join(output_dir, analysis_file_r)
+    if network_config["paths"]["cache_dir"] == None or analysis_files == None:
+        network_config["paths"]["cache_dir"] = ""
+    else:
+        network_config["paths"]["cache_dir"] = os.path.join(os.path.abspath(network_config["paths"]["cache_dir"]), analysis_files)
+    if not "network_settings" in network_config:
+        network_config["network_settings"] = {}
+    network_config["network_settings"]["network_name"] = "sim"
+    network_config["network_settings"]["save_network_sna"] = True
+    network_config["network_settings"]["calc_layer_comparison"] = False
+    if "run_id" in network_config["network_settings"]:
+        del network_config["network_settings"]["run_id"]
+
+    # Start calculation of similarity networks
+    run_multi_sim_net(network_config)
+
+    return jsonify({"text": "All SNA Pipelines finished"})
 
 
 @app.route("/cluster")
@@ -267,15 +376,40 @@ def coinimg():
     Query Params:
         id (str): The unique coin ID.
         side (str): The side of the coin ('r' for reverse, 'a' for obverse).
+        filterGraphType (str): Graph type filter (default: "").
+        filterRunId (str): RunID filter (default: "").
 
     Returns:
         Response: The image file (MIME type image/png) if found, otherwise string "not available".
     """
     coin_id = request.args.get("id", "")
     side = request.args.get("side", "r")
+    filterGraphType = request.args.get("filterGraphType", "")
+    filterRunId = request.args.get("filterRunId", "")
 
     config = config_manager.config
 
+    if filterGraphType == "_sim":
+
+        file_path_pattern = os.path.join(cache_dir, "*", "config", "run_config", f"config{filterGraphType}{filterRunId}.json")
+        matching_files = glob.glob(file_path_pattern)
+
+        if not matching_files:
+            print(f"Config file not found for: {file_path_pattern}")
+            return jsonify({})
+        
+        file_path = matching_files[0]
+
+        try:
+            with open(file_path, "r") as f:
+                config = json.load(f)
+        except json.JSONDecodeError as e:
+            print(f"Error reading JSON from {file_path}: Invalid JSON content: {e}")
+            
+        if "paths" not in config:
+            print(f"Config file invalid")
+            return jsonify({})
+    
     if side == "r":
         folder = config["paths"].get("images_reverse", "")
     else:
@@ -304,8 +438,7 @@ def coinsperimg_chart():
     analysis_file = request.args.get("file", "")
     side = "r" if ("reverse" in analysis_file) else "a"
 
-    clusters = imagecluster_get_cluster(find_file(config_manager.get_output_dir(), analysis_file),
-                                        side)
+    clusters = imagecluster_get_cluster(find_file(config_manager.get_output_dir(), analysis_file),side)
     buffer = plot_coint_per_die(clusters)
 
     return send_file(buffer, mimetype="image/svg+xml")
@@ -320,6 +453,8 @@ def coinmatching_img():
         coinid1 (str): ID of the first coin.
         coinid2 (str): ID of the second coin.
         side (str): Side to compare ('r' or 'a').
+        filterGraphType (str): Graph type filter (default: "").
+        filterRunId (str): RunID filter (default: "").
 
     Returns:
         Response: A JPEG image showing the matches if available, otherwise string "not available".
@@ -327,9 +462,50 @@ def coinmatching_img():
     coin_id1 = request.args.get("coinid1", "")
     coin_id2 = request.args.get("coinid2", "")
     side = request.args.get("side", "r")
+    filterGraphType = request.args.get("filterGraphType", "")
+    filterRunId = request.args.get("filterRunId", "")
+
+    if filterGraphType == "_sim":
+
+        file_path_pattern = os.path.join(cache_dir, "*", "config", "run_config", f"config{filterGraphType}{filterRunId}.json")
+        matching_files = glob.glob(file_path_pattern)
+
+        if not matching_files:
+            print(f"Config file not found for: {file_path_pattern}")
+            return jsonify({})
+        
+        file_path = matching_files[0]
+        
+        try:
+            with open(file_path, "r") as f:
+                config = json.load(f)
+        except json.JSONDecodeError as e:
+            print(f"Error reading JSON from {file_path}: Invalid JSON content: {e}")
+            
+        if "paths" not in config:
+            print(f"Config file invalid")
+            return jsonify({})
+        
+        # Change file path to images for selected configuration
+        old_path_a = ""
+        old_path_r = ""
+        if "images_obverse" in config["paths"]:
+            config_manager.target_side = "obverse"
+            old_path_a = config_manager.get_source_image_path()
+            config_manager.set_config_value("paths.images_obverse", config["paths"]["images_obverse"]) 
+        if "images_reverse" in config["paths"]:
+            config_manager.target_side = "reverse"
+            old_path_r = config_manager.get_source_image_path()
+            config_manager.set_config_value("paths.images_reverse", config["paths"]["images_reverse"]) 
 
     try:
         files = config_manager.get_images_by_id_and_side(coin_id1, coin_id2, side)
+        
+        # Reset file paths for bipartite networks
+        if filterGraphType == "_sim":
+            config_manager.set_config_value("paths.images_obverse", old_path_a) 
+            config_manager.set_config_value("paths.images_obverse", old_path_r) 
+        
         if not files or files[0] is None or files[1] is None:
             return "Images not found", 404
         # Run Wrapper
@@ -353,20 +529,30 @@ def snametrics_node():
     Query Params:
         filterTime (str): Time period filter (default: "X").
         filterAvRv (str): Side filter (default: "").
+        filterGraphType (str): Graph type filter (default: "").
+        filterRunId (str): RunID filter (default: "").
 
     Returns:
         Response: JSON object containing node metrics. Returns empty object if file not found.
     """
     filterTime = request.args.get("filterTime", "X")
     filterAvRv = request.args.get("filterAvRv", "")
+    filterGraphType = request.args.get("filterGraphType", "")
+    filterRunId = request.args.get("filterRunId", "")
 
-    file_path = (f"{cache_dir}/SNA_results/{config_manager.get_combined_analysis_file_name()}/"
-                 f"{filterTime}_{filterAvRv}/node_sna_metrics.json")
+    if filterGraphType == "":
+        subdir = config_manager.get_combined_analysis_file_name()
+    else:
+        subdir = "*"
 
-    if not os.path.exists(file_path):
-        print(
-            f"Node metrics file not found: {file_path}. The SNA pipeline might not have been run for this filter.")
+    file_path_pattern = os.path.join(cache_dir, subdir, "SNA_results", f"{filterTime}_{filterAvRv}", f"node_sna_metrics{filterGraphType}{filterRunId}.json")
+    matching_files = glob.glob(file_path_pattern)
+
+    if not matching_files:
+        print(f"Node metrics file not found for: {file_path_pattern}. The SNA pipeline might not have been run for this filter.")
         return jsonify({})
+    
+    file_path = matching_files[0]
 
     try:
         with open(file_path, "r") as f:
@@ -385,20 +571,30 @@ def snametrics_edge():
     Query Params:
         filterTime (str): Time period filter (default: "X").
         filterAvRv (str): Side filter (default: "").
+        filterGraphType (str): Graph type filter (default: "").
+        filterRunId (str): RunID filter (default: "").
 
     Returns:
         Response: JSON object containing edge metrics. Returns empty object if file not found.
     """
     filterTime = request.args.get("filterTime", "X")
     filterAvRv = request.args.get("filterAvRv", "")
+    filterGraphType = request.args.get("filterGraphType", "")
+    filterRunId = request.args.get("filterRunId", "")
 
-    file_path = (f"{cache_dir}/SNA_results/{config_manager.get_combined_analysis_file_name()}/"
-                 f"{filterTime}_{filterAvRv}/edge_sna_metrics.json")
+    if filterGraphType == "":
+        subdir = config_manager.get_combined_analysis_file_name()
+    else:
+        subdir = "*"
 
-    if not os.path.exists(file_path):
-        print(
-            f"Edge metrics file not found: {file_path}. Did the SNA pipeline run for this filter?")
+    file_path_pattern = os.path.join(cache_dir, subdir, "SNA_results", f"{filterTime}_{filterAvRv}", f"edge_sna_metrics{filterGraphType}{filterRunId}.json")
+    matching_files = glob.glob(file_path_pattern)
+
+    if not matching_files:
+        print(f"Edge metrics not found for: {file_path_pattern}. Did the SNA pipeline run for this filter?")
         return jsonify({})
+    
+    file_path = matching_files[0]
 
     try:
         with open(file_path, "r") as f:
@@ -412,11 +608,13 @@ def snametrics_edge():
 @app.route("/communities")
 def communities():
     """
-    API endpoint to serve community detection results (Louvain/Leiden communities).
+    API endpoint to serve community detection results (Louvain communities).
 
     Query Params:
         filterTime (str): Time period filter (default: "X").
         filterAvRv (str): Side filter (default: "").
+        filterGraphType (str): Graph type filter (default: "").
+        filterRunId (str): RunID filter (default: "").
 
     Returns:
         Response: JSON object containing community assignments and metadata.
@@ -424,14 +622,22 @@ def communities():
     """
     filterTime = request.args.get("filterTime", "X")
     filterAvRv = request.args.get("filterAvRv", "")
+    filterGraphType = request.args.get("filterGraphType", "")
+    filterRunId = request.args.get("filterRunId", "")
 
-    file_path = (f"{cache_dir}/subgraphs/{config_manager.get_combined_analysis_file_name()}/"
-                 f"{filterTime}_{filterAvRv}/community_data.json")
+    if filterGraphType == "":
+        subdir = config_manager.get_combined_analysis_file_name()
+    else:
+        subdir = "*"
 
-    if not os.path.exists(file_path):
-        print(
-            f"Community file not found: {file_path}. The SNA pipeline might not have been run for this filter.")
+    file_path_pattern = os.path.join(cache_dir, subdir, "subgraphs", f"{filterTime}_{filterAvRv}", f"community_data{filterGraphType}{filterRunId}.json")
+    matching_files = glob.glob(file_path_pattern)
+
+    if not matching_files:
+        print(f"Community file not found for: {file_path_pattern}. The SNA pipeline might not have been run for this filter.")
         return jsonify({"communities": [], "metadata": {}})
+    
+    file_path = matching_files[0]
 
     try:
         with open(file_path, "r") as f:
@@ -440,10 +646,302 @@ def communities():
     except json.JSONDecodeError as e:
         print(f"Error reading JSON from {file_path}: Invalid JSON content: {e}")
         return jsonify({"communities": [], "metadata": {}})
+    
+
+@app.route("/snametricsnetwork")
+def snametrics_network():
+    """
+    API endpoint to serve network-level SNA metrics (e.g., density).
+
+    Query Params:
+        filterTime (str): Time period filter (default: "X").
+        filterAvRv (str): Side filter (default: "").
+        filterGraphType (str): Graph type filter (default: "").
+        filterRunId (str): RunID filter (default: "").
+
+    Returns:
+        Response: JSON object containing network metrics. Returns empty object if file not found.
+    """
+    filterTime = request.args.get("filterTime", "X")
+    filterAvRv = request.args.get("filterAvRv", "")
+    filterGraphType = request.args.get("filterGraphType", "")
+    filterRunId = request.args.get("filterRunId", "")
+
+    if filterGraphType == "":
+        subdir = config_manager.get_combined_analysis_file_name()
+    else:
+        subdir = "*"
+    
+    file_path_pattern = os.path.join(cache_dir, subdir, "SNA_results", f"{filterTime}_{filterAvRv}", f"network_sna_metrics{filterGraphType}{filterRunId}.json")
+    matching_files = glob.glob(file_path_pattern)
+
+    if not matching_files:
+        print(f"Network metrics file not found found for: {file_path_pattern}.")
+        return jsonify({})
+    
+    file_path = matching_files[0]
+
+    try:
+        with open(file_path, "r") as f:
+            data = json.load(f)
+            return jsonify(data)
+    except json.JSONDecodeError as e:
+        print(f"Error reading JSON from {file_path}: Invalid JSON content: {e}")
+        return jsonify({})
+
+
+
+@app.route("/startmultilayeranalysis", methods=["GET"])
+def start_multilayer_analysis():
+    """
+    API endpoint to execute the multilayer analysis for the defined multilayer network.
+
+    Extract the configurations and run the analysis.
+
+    Query Params:
+        filterAvRv (str): Side filter (default: "").
+        filterGraphType (str): Graph type filter (default: "").
+        filterRunId (str): RunID filter (default: "").
+
+    Returns:
+        Response: JSON confirmation message when all pipelines have finished.
+    """
+    filterAvRv = request.args.get("filterAvRv", "")
+    filterGraphType = request.args.get("filterGraphType", "")
+    filterRunId = request.args.get("filterRunId", "")
+
+    file_path_pattern = os.path.join(cache_dir, "*", "config", "run_config", f"config{filterGraphType}{filterRunId}.json")
+    matching_files = glob.glob(file_path_pattern)
+
+    if not matching_files:
+        print(f"Config file not found for: {file_path_pattern}")
+        return jsonify({})
+    
+    file_path = matching_files[0]
+
+    try:
+        with open(file_path, "r") as f:
+            network_config = json.load(f)
+    except json.JSONDecodeError as e:
+        print(f"Error reading JSON from {file_path}: Invalid JSON content: {e}")
+        return jsonify({})
+    
+    if "network_settings" not in network_config:
+        print(f"Config file invalid")
+        return jsonify({})
+    if "edgetypes" not in network_config["network_settings"]:
+        print(f"Config file invalid")
+        return jsonify({})
+
+    network_config["network_settings"]["edgetypes"] = [i for i in network_config["network_settings"]["edgetypes"] if i["id"] == filterAvRv]
+    network_config["network_settings"]["save_network_sna"] = False
+    network_config["network_settings"]["calc_layer_comparison"] = True
+    
+    # Start the calculation fo multilayer comparison
+    run_multi_sim_net(network_config)
+
+    return jsonify({"text": "Multilayer analysis finished"})
+
+
+@app.route("/multilayeranalysisresults")
+def multilayer_analysis_results():
+    """
+    API endpoint to serve multilayer analysis results of the selected multilayer network.
+
+    Query Params:
+        filterAvRv (str): Side filter (default: "").
+        filterGraphType (str): Graph type filter (default: "").
+        filterRunId (str): RunID filter (default: "").
+
+    Returns:
+        Response: JSON object containing multilayer analysis results. Returns empty object if file not found.
+    """
+    filterAvRv = request.args.get("filterAvRv", "")
+    filterGraphType = request.args.get("filterGraphType", "")
+    filterRunId = request.args.get("filterRunId", "")
+
+    file_path_pattern = os.path.join(cache_dir, "*", "SNA_results", f"multilayer_{filterAvRv}", f"layer_comparison{filterGraphType}{filterRunId}.json")
+    matching_files = glob.glob(file_path_pattern)
+
+    if not matching_files:
+        print(f"Layer comparison file not found for: {file_path_pattern}")
+        return jsonify({})
+    
+    file_path = matching_files[0]
+
+    try:
+        with open(file_path, "r") as f:
+            data = json.load(f)
+            return jsonify(data)
+    except json.JSONDecodeError as e:
+        print(f"Error reading JSON from {file_path}: Invalid JSON content: {e}")
+        return jsonify({})
+
+
+@app.route("/multilayernetwork")
+def multilayer_network():
+    """
+    API endpoint to serve multilayer network.
+
+    Query Params:
+        filterAvRv (str): Side filter (default: "").
+        filterGraphType (str): Graph type filter (default: "").
+        filterRunId (str): RunID filter (default: "").
+
+    Returns:
+        Response: JSON object containing multilayer network. Returns empty object if file not found.
+    """
+    filterAvRv = request.args.get("filterAvRv", "")
+    filterGraphType = request.args.get("filterGraphType", "")
+    filterRunId = request.args.get("filterRunId", "")
+
+    file_path_pattern = os.path.join(cache_dir, "*", "graph_export", f"multilayer_{filterAvRv}", f"networkx_export{filterGraphType}{filterRunId}.json")
+    matching_files = glob.glob(file_path_pattern)
+
+    if not matching_files:
+        print(f"Multilayer network file not found for: {file_path_pattern}")
+        return jsonify({})
+    
+    file_path = matching_files[0]
+
+    try:
+        with open(file_path, "r") as f:
+            data = json.load(f)
+            return jsonify(data)
+    except json.JSONDecodeError as e:
+        print(f"Error reading JSON from {file_path}: Invalid JSON content: {e}")
+        return jsonify({})
+    
+
+@app.route("/filteroptions")
+def filter_options():
+    """
+    API endpoint to serve filter options.
+
+    Reads the data from the given paths and extract the attribtues and values.
+
+    Returns:
+        Response: JSON Object containing data attributes and corresponding values.
+    """
+    
+    # Get the network config of similarity networks for multilayer comparison
+    output_dir = config_manager.get_output_dir()
+    analysis_file_a = config_manager.get_current_analysis_file("a")
+    analysis_file_r = config_manager.get_current_analysis_file("r")
+    analysis_files = config_manager.get_combined_analysis_file_name()
+    
+    network_config = copy.deepcopy(config_manager.config)
+    if network_config["paths"]["dataset-obverse"] == None or output_dir == None or analysis_file_a == None:
+        network_config["paths"]["dataset-obverse"] = ""
+    elif network_config["paths"]["dataset-reverse"] != "" and not os.path.isabs(network_config["paths"]["dataset-obverse"]):
+        network_config["paths"]["dataset-obverse"] = os.path.join(output_dir, analysis_file_a)
+    if network_config["paths"]["dataset-reverse"] == None or output_dir == None or analysis_file_r == None:
+        network_config["paths"]["dataset-reverse"] = ""
+    elif network_config["paths"]["dataset-reverse"] != "" and not os.path.isabs(network_config["paths"]["dataset-reverse"]):
+        network_config["paths"]["dataset-reverse"] = os.path.join(output_dir, analysis_file_r)
+    if network_config["paths"]["cache_dir"] == None or analysis_files == None:
+        network_config["paths"]["cache_dir"] = ""
+    else:
+        network_config["paths"]["cache_dir"] = os.path.join(os.path.abspath(network_config["paths"]["cache_dir"]), analysis_files)
+
+    result = data_attributes(network_config)
+
+    return jsonify(result)
+
+
+@app.route("/runs")
+def runs():
+    """
+    API endpoint to retrieve the runIDs from cache.
+
+    Query Params:
+        filterGraphType (str): Graph type filter (default: "").
+
+    Returns:
+        Response: JSON object containing the runIDs.
+    """
+
+    filterGraphType = request.args.get("filterGraphType", "")
+
+    file_path_pattern = os.path.join(os.path.abspath(cache_dir), "*", "config", "run_config")
+    matching_dirs = glob.glob(file_path_pattern)
+
+    error = []
+    json_files = []
+    for dir in matching_dirs:
+        if not os.path.isdir(dir):
+            continue
+        try:
+            dir_files = os.listdir(dir)
+        except PermissionError as e:
+            print(f"No permisson for {dir}")
+            error.append(e)
+            continue
+        except Exception as e:
+            error.append(e)
+        files = [f for f in dir_files if filterGraphType in f and f.endswith(".json")]
+        json_files.extend([os.path.splitext(f)[0] for f in files])
+
+    return jsonify({"result":json_files, "error":error})
+
+
+@app.route("/configfile")
+def load_config_file():
+    """
+    API endpoint to retrieve the config file of a specific run from cache.
+
+    Query Params:
+        filterGraphType (str): Graph type filter (default: "").
+        filterRunId (str): RunID filter (default: "").
+
+    Returns:
+        Response: JSON object containing the config file.
+    """
+
+    filterGraphType = request.args.get("filterGraphType", "")
+    filterRunId = request.args.get("filterRunId", "")
+
+    file_path_pattern = os.path.join(cache_dir, "*", "config", "run_config", f"config{filterGraphType}{filterRunId}.json")
+    matching_files = glob.glob(file_path_pattern)
+
+    if not matching_files:
+        print(f"Config file not found found for: {file_path_pattern}")
+        return jsonify({})
+    
+    file_path = matching_files[0]
+
+    try:
+        with open(file_path, "r") as f:
+            data = json.load(f)
+            return jsonify(data)
+    except json.JSONDecodeError as e:
+        print(f"Error reading JSON from {file_path}: Invalid JSON content: {e}")
+        return jsonify({})
+
+
+@app.route("/deleteRun", methods=["POST"])
+def delete_run():
+    """
+    API endpoint to delete network and analysis results of a specific run.
+
+    Expects a JSON payload with:
+        filterGraphType (str): Graph type filter (default: "").
+        filterRunId (str): RunID filter (default: "").
+
+    Returns:
+        Response: JSON confirmation {"text": "ok"}.
+    """
+    data = json.loads(request.data)
+
+    for f in glob.iglob(cache_dir + f"/**/*{data["filterGraphType"] + data["filterRunId"]}.*", recursive=True):
+        os.remove(f)
+
+    return jsonify({"text": "ok"})
 
 
 if __name__ == "__main__":
     config_manager = ConfigManager('Coin-Die-SNA-Interface/config/config.json')
     cache_dir = config_manager.config["paths"]["cache_dir"]
+    
     vis_wrapper = VisualizationWrapper(config_manager)
-    app.run(host="0.0.0.0", port=5001, debug=True)
+    app.run(host="0.0.0.0", port=5001, debug=True, use_reloader=False)

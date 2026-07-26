@@ -1,0 +1,76 @@
+Id;date;findspot_remark;findspot;lat;lon
+testcoin1;5;;Teisendorf;47.8485;12.8213
+testcoin2;5;;Basel;47.5581077;7.5878261
+testcoin3;5;;Roggwil, Fryburg;47.23459;7.81458
+testcoin4;5;;Merklingen;48.768695;8.851440
+testcoin5;5;;Manching;48.71677;11.49795
+testcoin6;5;;Manching;48.71677;11.49795
+testcoin7;5;;Manching;48.71677;11.49795
+testcoin8;5;;Aholming;48.73508;12.91185
+testcoin9;5;;Altenburg-Rheinau;47.663633;8.596730
+testcoin10;5;;Manching;48.71677;11.49795
+testcoin11;5;;Manching;48.71677;11.49795
+testcoin12;5;;Aholming;48.73508;12.91185
+testcoin13;5;;Altenburg-Rheinau;47.663633;8.596730
+testcoin14;5;;Oberpöring;48.70076;12.82574
+testcoin15;5;;Bern;46.8382351;7.6004502
+testcoin16;5;;Neuses an der Regnitz;49.77261;11.03087
+testcoin17;5;;Manching;48.71677;11.49795
+testcoin18;5;;Neuses an der Regnitz;49.77261;11.03087
+testcoin19;5;;Oberpöring;48.70076;12.82574
+testcoin20;5;;Neuses an der Regnitz;49.77261;11.03087
+testcoin21;10;;Teisendorf;47.8485;12.8213
+testcoin22;10;;Basel;47.5581077;7.5878261
+testcoin23;10;;Roggwil, Fryburg;47.23459;7.81458
+testcoin24;10;;Merklingen;48.768695;8.851440
+testcoin25;10;Hoard;Manching;48.71677;11.49795
+testcoin26;10;Hoard;Manching;48.71677;11.49795
+testcoin27;10;Hoard;Manching;48.71677;11.49795
+testcoin28;10;;Aholming;48.73508;12.91185
+testcoin29;10;;Altenburg-Rheinau;47.663633;8.596730
+testcoin30;10;;Manching;48.71677;11.49795
+testcoin31;10;;Manching;48.71677;11.49795
+testcoin32;10;;Aholming;48.73508;12.91185
+testcoin33;10;;Altenburg-Rheinau;47.663633;8.596730
+testcoin34;10;;Stradonice Oppidum;49.992573;14.006197
+testcoin35;10;;Salzburg;47.79984;13.05073
+testcoin36;10;;Egglfing;48.326670;13.314928
+testcoin37;10;;Manching;48.71677;11.49795
+testcoin38;10;;Egglfing;48.326670;13.314928
+testcoin39;10;;Stradonice Oppidum;49.992573;14.006197
+testcoin40;10;;Egglfing;48.326670;13.314928
+testcoin41;15;;Manching;48.71677;11.49795
+testcoin42;15;;Bern;46.8382351;7.6004502
+testcoin43;15;;Aholming;48.73508;12.91185
+testcoin44;15;;Aholming;48.73508;12.91185
+testcoin45;15;;Teisendorf;47.8485;12.8213
+testcoin46;15;;Teisendorf;47.8485;12.8213
+testcoin47;15;;Oberpöring;48.70076;12.82574
+testcoin48;15;;Altenburg-Rheinau;47.663633;8.596730
+testcoin49;15;;Basel;47.5581077;7.5878261
+testcoin50;15;;Basel;47.5581077;7.5878261
+testcoin51;15;;Roggwil, Fryburg;47.23459;7.81458
+testcoin52;15;;Merklingen;48.768695;8.851440
+testcoin53;15;;Basel;47.5581077;7.5878261
+testcoin54;15;;Roggwil, Fryburg;47.23459;7.81458
+testcoin55;15;;Neuses an der Regnitz;49.77261;11.03087
+testcoin56;15;;Merklingen;48.768695;8.851440
+testcoin57;15;;Neuses an der Regnitz;49.77261;11.03087
+testcoin58;20;;Manching;48.71677;11.49795
+testcoin59;20;;Aholming;48.73508;12.91185
+testcoin60;20;;Bern;46.8382351;7.6004502
+testcoin61;20;;Manching;48.71677;11.49795
+testcoin62;20;;Altenburg-Rheinau;47.663633;8.596730
+testcoin63;20;;Altenburg-Rheinau;47.663633;8.596730
+testcoin64;20;;Basel;47.5581077;7.5878261
+testcoin65;20;;Manching;48.71677;11.49795
+testcoin66;20;;Teisendorf;47.8485;12.8213
+testcoin67;20;;Manching;48.71677;11.49795
+testcoin68;20;;Neuses an der Regnitz;49.77261;11.03087
+testcoin69;20;;Neuses an der Regnitz;49.77261;11.03087
+testcoin70;20;;Roggwil, Fryburg;47.23459;7.81458
+testcoin71;20;;Manching;48.71677;11.49795
+testcoin72;20;;Oberpöring;48.70076;12.82574
+testcoin73;20;;Oberpöring;48.70076;12.82574
+testcoin74;20;;Merklingen;48.768695;8.851440
+testcoin75;;;Manching;48.71677;11.49795

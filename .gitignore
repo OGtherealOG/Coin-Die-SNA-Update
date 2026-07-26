@@ -1,7 +1,4 @@
-*.csv
-*.json
 *.png
-*.jpg
 *.jpeg
 *.xlsx
 .idea

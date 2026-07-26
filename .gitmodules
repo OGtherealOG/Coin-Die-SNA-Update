@@ -1,3 +1,6 @@
 [submodule "Coin-Die-SNA-Interface"]
 	path = Coin-Die-SNA-Interface
 	url = https://github.com/Lukas-Horst/Coin-Die-SNA-Interface.git
+[submodule "Coin-Die-MultiSimNet"]
+	path = Coin-Die-MultiSimNet
+	url = https://github.com/alvbu/Coin-Die-MultiSimNet.git

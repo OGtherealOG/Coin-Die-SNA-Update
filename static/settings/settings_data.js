@@ -515,6 +515,9 @@ function dataLayerSettings(config, container){
 
     htmlSection += createDropdown(config,"network_settings", "layers_attribute", "Name of the attribute for layer categorization", attributes, "type");
     htmlSection += createDropdown(config, "network_settings", "layers_type", "Value type for the layer attribute (Select 'discrete' for specific values or 'continuous' to define ranges)", ["discrete", "continuous"], "discrete");
+    htmlSection += createDropdown(config, "network_settings", "layers_attribute_end",
+        "Optional: Name of the attribute for the end of a range (e.g. dateTo). Only used for continuous layers. Leave empty to use only the start attribute.",
+        [""].concat(attributes), "");
 
     htmlSection += `<div id="layer-range-info" style="display:none;">
                     <label>To define layers based on a range, <b>specify a minimum and maximum value</b>. Please note the following rules for range definitions.</label>
@@ -793,7 +796,7 @@ function getDataSettings(check_correctness=false){
         } 
     });
 
-    let dataSelects = ["id_attribute", "node_attribute", "node_coordinates", "coin_description", "layers_attribute", "layers_type", "layer_values"];
+    let dataSelects = ["id_attribute", "node_attribute", "node_coordinates", "coin_description", "layers_attribute", "layers_attribute_end", "layers_type", "layer_values"];
     $("#settings-section select").each(function() {
         let id = $(this).attr("id");
         let val = $(this).val();

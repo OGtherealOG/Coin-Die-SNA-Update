@@ -20,6 +20,7 @@ let checkedLayers = [];
 let layerColors = new Map();
 let layerZPositions = new Map();
 let layerSpacing = 70; // Default distance between layers in z-direction
+let showNodeLabels = false; // Whether node labels should be displayed
 
 
 /**
@@ -178,6 +179,9 @@ async function openMultilayerLegend(){
     
         htmlSection += `</div>
                         <div class="line"></div>
+                        <div><h3>Node labels</h3><br>
+                        <label><input type="checkbox" id="show-node-labels" ${showNodeLabels ? "checked" : ""}> Show node labels</label></div>
+                        <div class="line"></div>
                         <div><h3>Layers distance</h3><br>
                         <input type="number" min="0" max="200" step="1" value="${layerSpacing}" id="layer-space"></div>
                         <div style="margin-top:20px; margin-bottom:20px"><button class="primary" id="save-multilayer-settings">Save</button></div>`;
@@ -188,12 +192,14 @@ async function openMultilayerLegend(){
     $("#save-multilayer-settings").on("click", async (e) => {
         checkedLayers = [];
         $("#sna-section input").each(function() {
-            if (this.checked){
+            if (this.checked && this.id !== "show-node-labels"){
                 let showSelectedLayer = $(this).val();
                 checkedLayers.push(showSelectedLayer);
             }
         })
         layerZPositions.clear();
+
+        showNodeLabels = $("#show-node-labels").is(":checked");
 
         let newSpace = $("#layer-space").val();
         if (newSpace){
@@ -317,6 +323,38 @@ function layerZ(layer) {
 
 
 /**
+ * Create a text sprite for a node label
+ * 
+ * @param {string} text - Label text
+ * @param {THREE.Color} color - Text color
+ * @returns {THREE.Sprite} - Sprite object
+ */
+function createLabelSprite(text, color) {
+    let canvas = document.createElement("canvas");
+    let ctx = canvas.getContext("2d");
+    let fontSize = 48;
+    ctx.font = `${fontSize}px sans-serif`;
+    let width = ctx.measureText(text).width + 20;
+    canvas.width = width;
+    canvas.height = fontSize * 1.5;
+
+    ctx.font = `${fontSize}px sans-serif`;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#" + color.getHexString();
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, 10, canvas.height / 2);
+
+    let texture = new THREE.CanvasTexture(canvas);
+    texture.minFilter = THREE.LinearFilter;
+    let material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+    let sprite = new THREE.Sprite(material);
+    sprite.scale.set(canvas.width / 10, canvas.height / 10, 1);
+    return sprite;
+}
+
+
+/**
  * Create the 3D visualization of the multilayer network
  * 
  * @param {Object} data - Network object
@@ -356,6 +394,12 @@ function create3DNetwork(data, minEdgeWeight, width=1000, height=600) {
             node.userData = n;
             scene.add(node);
             clickableNodes.push(node);
+
+            if (showNodeLabels){
+                let label = createLabelSprite(n.node_name || n.id, layerColor(n.layer));
+                label.position.set(n.x, n.y + 12, n.z);
+                scene.add(label);
+            }
         }
     });
 

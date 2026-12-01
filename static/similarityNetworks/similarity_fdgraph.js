@@ -4,7 +4,7 @@
  */
 
 
-import { openInspectorFs } from "./inspector.js";
+import { openInspectorFs, openEdgeInspector } from "./inspector.js";
 /* ISC License
 
 Copyright 2017–2023 Observable, Inc.
@@ -111,7 +111,18 @@ function similarity_fdGraph(
         .join("line")
         .attr("stroke", d => d.community == null ? "gray" : colorCommunities(d.community))
         .attr("stroke-width", d => strokeScale(d.weight))
-        .attr("class","link");
+        .attr("class","link")
+        .on("click", function(event, d) {
+            console.log("Kante erfolgreich geklickt!", d);
+            
+            let sourceId = typeof d.source === "object" ? d.source.id : d.source;
+            let targetId = typeof d.target === "object" ? d.target.id : d.target;
+            
+            openEdgeInspector(sourceId, targetId, d);
+
+            d3.selectAll(".link").attr("class", "link");
+            d3.select(this).attr("class", "link sel");
+        });
 
     const node = g.append("g")
         .selectAll("g")

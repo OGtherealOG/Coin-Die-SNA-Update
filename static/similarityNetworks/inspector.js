@@ -429,5 +429,68 @@ async function openRunInfo(graphtype, runId){
     $("#sna-section").html(htmlSection);
 }
 
+/**
+ * Create and open an inspector for the edge statistics
+ * 
+ * @param {string} source - Source node ID
+ * @param {string} target - Target node ID
+ * @param {Object} edgeData - Attributes of the selected edge
+ * @returns {void}
+ */
+async function openEdgeInspector(source, target, edgeData) {
+    $("#inspector-container").show();
+    $("#inspector-comparison-heading").hide();
+    $("#inspector-comparison").hide();
 
-export { openInspectorFs, loadNetworkStats, openRunInfo }
+    $("#inspector-heading").html(`<a>Edge: ${source} ↔ ${target}</a>`);
+    $("#sna-section").html("");
+    $("#coin-section").html("");
+
+    let graphtype = $("#graphtype").val();
+    let runId = $("#runId").val();
+    let time = $("#time-control").val();
+    time = timeMap[time] || "X";
+    let avrv = $("#avrvfilter").val();
+
+    const edgeMetrics = await getRequest("edgedetails", { 
+        filterTime: time, 
+        filterAvRv: avrv, 
+        filterGraphType: graphtype, 
+        filterRunId: runId,
+        source: source,
+        target: target
+    });
+
+    let weightVal = edgeMetrics.weight !== undefined ? edgeMetrics.weight : (edgeData ? edgeData.weight : undefined);
+
+    let htmlSection = `
+        <label><b>Source:</b> ${source}</label><br>
+        <label><b>Target:</b> ${target}</label><br>
+        <div class="line"></div>
+        <label>${weightVal !== undefined ? Number(weightVal).toFixed(4) : "N/A"}</label>
+        <label class="sec"> Edge Weight / Similarity</label><br>
+    `;
+
+    if (edgeMetrics.betweenness_centrality !== undefined) {
+        htmlSection += `
+            <label>${Number(edgeMetrics.betweenness_centrality).toFixed(4)}</label>
+            <label class="sec"> Edge Betweenness Centrality</label><br>
+        `;
+    }
+
+    let commonHtml = `<div class="line"></div><label><b>Gemeinsamkeit:</b></label><br>`;
+    if (edgeMetrics.common_clusters && edgeMetrics.common_clusters.length > 0) {
+        commonHtml += `<ul style="margin: 5px 0 0 15px; padding: 0;">`;
+        for (let cluster of edgeMetrics.common_clusters) {
+            commonHtml += `<li>${cluster}</li>`;
+        }
+        commonHtml += `</ul>`;
+    } else {
+        commonHtml += `<label class="sec">Keine direkten gemeinsamen Cluster gelistet.</label>`;
+    }
+    htmlSection += commonHtml;
+
+    $("#sna-section").html(htmlSection);
+}
+
+export { openEdgeInspector, openInspectorFs, loadNetworkStats, openRunInfo }

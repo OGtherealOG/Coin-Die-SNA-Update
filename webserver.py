@@ -938,6 +938,84 @@ def delete_run():
 
     return jsonify({"text": "ok"})
 
+@app.route("/edgedetails")
+def edge_details():
+    filterTime = request.args.get("filterTime", "X")
+    filterAvRv = request.args.get("filterAvRv", "")
+    filterGraphType = request.args.get("filterGraphType", "")
+    filterRunId = request.args.get("filterRunId", "")
+    source = request.args.get("source", "")
+    target = request.args.get("target", "")
+
+    if filterGraphType == "":
+        subdir = config_manager.get_combined_analysis_file_name()
+    else:
+        subdir = "*"
+
+    # 1. Metriken laden
+    file_path_pattern = os.path.join(cache_dir, subdir, "SNA_results", f"{filterTime}_{filterAvRv}", f"edge_sna_metrics{filterGraphType}{filterRunId}.json")
+    matching_files = glob.glob(file_path_pattern)
+
+    edge_data = {}
+    if matching_files:
+        with open(matching_files[0], "r") as f:
+            edges = json.load(f)
+            for edge in edges:
+                if (edge.get("source") == source and edge.get("target") == target) or \
+                   (edge.get("source") == target and edge.get("target") == source):
+                    edge_data = edge
+                    break
+
+    # 2. Graphendaten laden für den gemeinsamen Stempel-Kontext
+    graph_path_pattern = os.path.join(cache_dir, subdir, "graph_export", f"{filterTime}_{filterAvRv}", f"networkx_export{filterGraphType}{filterRunId}.json")
+    graph_files = glob.glob(graph_path_pattern)
+    
+    common_clusters = []
+    if graph_files:
+        with open(graph_files[0], "r") as f:
+            g_data = json.load(f)
+            nodes = {n["id"]: n for n in g_data.get("nodes", [])}
+
+            source_node = nodes.get(source, {})
+            target_node = nodes.get(target, {})
+
+            # DEBUG: Zeige, welche Attribute der Knoten überhaupt hat
+            print(f"DEBUG edge_details: source={source!r}, target={target!r}")
+            print(f"DEBUG source_node keys: {list(source_node.keys())}")
+            print(f"DEBUG target_node keys: {list(target_node.keys())}")
+            print(f"DEBUG source relevant_coins_at_node: {source_node.get('relevant_coins_at_node')}")
+            print(f"DEBUG target relevant_coins_at_node: {target_node.get('relevant_coins_at_node')}")
+
+            # Hole alle relevanten Cluster/Münzen beider Knoten
+            source_relevant = source_node.get("relevant_coins_at_node", {}) or {}
+            target_relevant = target_node.get("relevant_coins_at_node", {}) or {}
+
+            if isinstance(source_relevant, dict):
+                source_coins = set(source_relevant.keys())
+            else:
+                source_coins = set()
+
+            if isinstance(target_relevant, dict):
+                target_coins = set(target_relevant.keys())
+            else:
+                target_coins = set()
+
+            print(f"DEBUG source_coins: {source_coins}")
+            print(f"DEBUG target_coins: {target_coins}")
+
+            # Versuch 1: Echte Schnittmenge
+            common_clusters = list(source_coins & target_coins)
+            print(f"DEBUG common_clusters (intersection): {common_clusters}")
+
+            # Versuch 2: Falls leer, zeige die Cluster des Quell- und Zielknotens als Vergleich an
+            if not common_clusters:
+                common_clusters = [
+                    f"{source}: {sorted(source_coins)[:5]}",
+                    f"{target}: {sorted(target_coins)[:5]}"
+                ]
+
+    edge_data["common_clusters"] = common_clusters
+    return jsonify(edge_data)
 
 if __name__ == "__main__":
     config_manager = ConfigManager('Coin-Die-SNA-Interface/config/config.json')

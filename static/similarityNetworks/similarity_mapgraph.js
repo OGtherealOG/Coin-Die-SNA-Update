@@ -3,7 +3,7 @@
  * @author Anna-Lena Buccoli (adapted from existing implementation)
  */
 
-import { openInspectorFs } from "./inspector.js";
+import { openInspectorFs, openEdgeInspector } from "./inspector.js";
 /* ISC License
 
 Copyright 2017–2023 Observable, Inc.
@@ -129,7 +129,20 @@ function similarity_mapGraph(
         .join("line")
         .attr("stroke", d => d.community == null ? "gray" : colorCommunities(d.community))
         .attr("stroke-width", d => strokeScale(d.weight))
-        .attr("class","link");
+        .attr("class", "link")
+        .style("cursor", "pointer")
+        .style("pointer-events", "stroke")
+        .on("click", (event, d) => {
+            event.stopPropagation();           
+            
+            let sourceId = typeof d.source === "object" ? d.source.id : d.source;
+            let targetId = typeof d.target === "object" ? d.target.id : d.target;
+            
+            openEdgeInspector(sourceId, targetId, d);
+
+            d3.selectAll(".link").attr("class", "link");
+            d3.select(event.currentTarget).attr("class", "link sel");
+        });
 
     const fsNode = g.append("g")
         .selectAll("g")
@@ -158,6 +171,10 @@ function similarity_mapGraph(
         link.attr("class", "");
         let connectedLinks = link.filter(d => d.source.id == id || d.target.id == id)
            .attr("class", "sel");
+        
+        connectedLinks.each(function() {
+        this.parentNode.appendChild(this);
+    });
     })
     
     $("#close-inspector").on("click", () => {

@@ -1,0 +1,72 @@
+<?xml version='1.0' encoding='utf-8'?>
+<gexf xmlns="http://www.gexf.net/1.2draft" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.gexf.net/1.2draft http://www.gexf.net/1.2draft/gexf.xsd" version="1.2">
+  <meta lastmodifieddate="2026-07-07">
+    <creator>NetworkX 3.6.1</creator>
+  </meta>
+  <graph defaultedgetype="undirected" mode="static" name="">
+    <attributes mode="static" class="edge">
+      <attribute id="9" title="source_layer" type="string" />
+      <attribute id="10" title="target_layer" type="string" />
+    </attributes>
+    <attributes mode="static" class="node">
+      <attribute id="0" title="category" type="string" />
+      <attribute id="1" title="node_name" type="string" />
+      <attribute id="2" title="num_coins_at_node" type="long" />
+      <attribute id="3" title="num_relevant_coins_at_node" type="long" />
+      <attribute id="4" title="lat" type="double" />
+      <attribute id="5" title="lon" type="double" />
+      <attribute id="6" title="relevant_coins_at_node" type="string" />
+      <attribute id="7" title="not_relevant_coins_at_node" type="string" />
+      <attribute id="8" title="layer" type="string" />
+    </attributes>
+    <nodes>
+      <node id="Ort B_21-30" label="Ort B_21-30">
+        <attvalues>
+          <attvalue for="0" value="sim" />
+          <attvalue for="1" value="Ort B" />
+          <attvalue for="2" value="6" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="49.77261" />
+          <attvalue for="5" value="11.03087" />
+          <attvalue for="6" value="{'6_a': [('testcoin14', '')], '6_r': [('testcoin14', '')]}" />
+          <attvalue for="7" value="{'1_a': [('testcoin3', ''), ('testcoin8', '')], '2_a': [('testcoin2', ''), ('testcoin7', '')], '4_a': [('testcoin10', '')], '1_r': [('testcoin2', ''), ('testcoin7', ''), ('testcoin8', '')], '3_r': [('testcoin3', '')], '4_r': [('testcoin10', '')]}" />
+          <attvalue for="8" value="21-30" />
+        </attvalues>
+      </node>
+      <node id="Ort C_21-30" label="Ort C_21-30">
+        <attvalues>
+          <attvalue for="0" value="sim" />
+          <attvalue for="1" value="Ort C" />
+          <attvalue for="2" value="5" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="47.8485" />
+          <attvalue for="5" value="12.8213" />
+          <attvalue for="6" value="{'6_a': [('testcoin15', '')], '7_r': [('testcoin15', '')]}" />
+          <attvalue for="7" value="{'3_a': [('testcoin11', ''), ('testcoin12', ''), ('testcoin4', '')], '4_a': [('testcoin5', '')], '2_r': [('testcoin4', ''), ('testcoin5', '')], '3_r': [('testcoin11', ''), ('testcoin12', '')]}" />
+          <attvalue for="8" value="21-30" />
+        </attvalues>
+      </node>
+      <node id="Ort A_21-30" label="Ort A_21-30">
+        <attvalues>
+          <attvalue for="0" value="sim" />
+          <attvalue for="1" value="Ort A" />
+          <attvalue for="2" value="4" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="48.71677" />
+          <attvalue for="5" value="11.49795" />
+          <attvalue for="6" value="{'5_a': [('testcoin13', '')], '5_r': [('testcoin13', '')]}" />
+          <attvalue for="7" value="{'1_a': [('testcoin1', ''), ('testcoin6', '')], '3_a': [('testcoin9', '')], '2_r': [('testcoin1', ''), ('testcoin6', '')], '4_r': [('testcoin9', '')]}" />
+          <attvalue for="8" value="21-30" />
+        </attvalues>
+      </node>
+    </nodes>
+    <edges>
+      <edge source="Ort B_21-30" target="Ort C_21-30" id="0" weight="0.5">
+        <attvalues>
+          <attvalue for="9" value="21-30" />
+          <attvalue for="10" value="21-30" />
+        </attvalues>
+      </edge>
+    </edges>
+  </graph>
+</gexf>

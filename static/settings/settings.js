@@ -320,6 +320,14 @@ function checkSettingsConsistency(settings){
                 htmlSection += "<li>The layers attribute is included in an edge type.</li>";
             }
         } 
+        if ("layers_attribute_end" in settings["network_settings"]){
+            if (settings.network_settings["layers_attribute_end"] != "" && settings.network_settings["layers_type"] != "continuous"){
+                htmlSection += "<li>The layer end attribute is only used for continuous layers.</li>";
+            }
+            if (settings.network_settings["layers_attribute_end"] == settings.network_settings["layers_attribute"]){
+                htmlSection += "<li>Layer start and end attribute are the same.</li>";
+            }
+        }
         if ("node_attribute" in settings["network_settings"] && "layers_attribute" in settings["network_settings"] && "layers" in settings["network_settings"]){
             if (settings["network_settings"]["node_attribute"] == settings["network_settings"]["layers_attribute"] && settings.network_settings["layers"].length > 0){
                 htmlSection += "<li>Node and layer attribute are the same.</li>";
@@ -389,7 +397,7 @@ async function saveSettingsSna(newConfig) {
     // If files with data couldn't be loaded, don't save these settings
     let settingsDataAvailable = ["edgetypes", "id_attribute", "coin_description", 
                                 "node_attribute", "node_coordinates", "lat_attribute", "lon_attribute",
-                                "layers_attribute", "layers_type", "layers", 
+                                "layers_attribute", "layers_attribute_end", "layers_type", "layers", 
                                 "filter", "filter_range_difference"];
     for (let setting in newConfig.network_settings){
         if ((!dataAvailable) && settingsDataAvailable.includes(setting)){

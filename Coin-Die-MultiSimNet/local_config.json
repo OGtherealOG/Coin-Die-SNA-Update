@@ -1,0 +1,95 @@
+{
+  "paths": {
+    "findspot_data": "./tests/use_cases/data.csv",
+    "dataset-obverse": "./tests/use_cases/use_cases_cluster_obverse.json",
+    "dataset-reverse": "./tests/use_cases/use_cases_cluster_reverse.json",
+    "images_obverse": "./tests/use_cases/obverse",
+    "images_reverse": "./tests/use_cases/reverse",
+    "sna_output_directory": "./tests/use_cases_results",
+    "cache_dir": ""
+  },
+  "network_settings": {
+    "similarity_measure": "brainerd-robinson",
+    "normalization": true,
+    "save_network_sna": true,
+    "calc_layer_comparison": true,
+    "network_export_format": [
+      "json",
+      "csv",
+      "graphml",
+      "gexf",
+      "geojson"
+    ],
+    "sna_results_export_format": [
+      "json",
+      "csv"
+    ],
+    "layers_attribute": "type",
+    "layers_type": "discrete",
+    "layers": [
+      {
+        "layer_name": "A",
+        "layer_values": [
+          "A"
+        ]
+      },
+      {
+        "layer_name": "B",
+        "layer_values": [
+          "B"
+        ]
+      },
+      {
+        "layer_name": "C",
+        "layer_values": [
+          "C"
+        ]
+      }
+    ],
+    "inter_layer_coupling": "ordinal",
+    "n_perm": 1000,
+    "aggregated_layer_data": true,
+    "id_attribute": "coin_id",
+    "node_attribute": "findspot",
+    "node_coordinates": "csv",
+    "lat_attribute": "lat",
+    "lon_attribute": "lon",
+    "coin_description": [],
+    "edgetypes": [
+      {
+        "id": "",
+        "display_name": "Av+Rv",
+        "attribute": [
+          "dataset-obverse",
+          "dataset-reverse"
+        ],
+        "display_groups": [
+          "dataset-obverse",
+          "dataset-reverse"
+        ]
+      }
+    ],
+    "edge_weight_threshold": 0.0,
+    "min_objects_per_node": 1,
+    "filter": [
+      {
+        "attribute": "coin_id",
+        "values": [
+          "testcoin6",
+          "testcoin7",
+          "testcoin8",
+          "testcoin9",
+          "testcoin10",
+          "testcoin11",
+          "testcoin12",
+          "testcoin13",
+          "testcoin14",
+          "testcoin15"
+        ]
+      }
+    ],
+    "filter_range_difference": [],
+    "network_name": "sim",
+    "run_name": "Temporal multilayer network (type)"
+  }
+}

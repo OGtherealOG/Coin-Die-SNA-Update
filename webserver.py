@@ -940,6 +940,8 @@ def delete_run():
 
 @app.route("/edgedetails")
 def edge_details():
+    import pandas as pd
+
     filterTime = request.args.get("filterTime", "X")
     filterAvRv = request.args.get("filterAvRv", "")
     filterGraphType = request.args.get("filterGraphType", "")
@@ -952,13 +954,13 @@ def edge_details():
     else:
         subdir = "*"
 
-    # 1. Metriken laden
+    # 1. Edge-Metriken laden
     file_path_pattern = os.path.join(cache_dir, subdir, "SNA_results", f"{filterTime}_{filterAvRv}", f"edge_sna_metrics{filterGraphType}{filterRunId}.json")
     matching_files = glob.glob(file_path_pattern)
 
     edge_data = {}
     if matching_files:
-        with open(matching_files[0], "r") as f:
+        with open(matching_files[0], "r", encoding="utf-8") as f:
             edges = json.load(f)
             for edge in edges:
                 if (edge.get("source") == source and edge.get("target") == target) or \
@@ -966,55 +968,143 @@ def edge_details():
                     edge_data = edge
                     break
 
-    # 2. Graphendaten laden für den gemeinsamen Stempel-Kontext
+    # 2. Graphendaten laden (Münz-IDs pro Knoten)
     graph_path_pattern = os.path.join(cache_dir, subdir, "graph_export", f"{filterTime}_{filterAvRv}", f"networkx_export{filterGraphType}{filterRunId}.json")
     graph_files = glob.glob(graph_path_pattern)
-    
-    common_clusters = []
+
+    common_reasons = []
+    source_coin_ids = set()
+    target_coin_ids = set()
+
     if graph_files:
-        with open(graph_files[0], "r") as f:
+        with open(graph_files[0], "r", encoding="utf-8") as f:
             g_data = json.load(f)
             nodes = {n["id"]: n for n in g_data.get("nodes", [])}
 
             source_node = nodes.get(source, {})
             target_node = nodes.get(target, {})
 
-            # DEBUG: Zeige, welche Attribute der Knoten überhaupt hat
-            print(f"DEBUG edge_details: source={source!r}, target={target!r}")
-            print(f"DEBUG source_node keys: {list(source_node.keys())}")
-            print(f"DEBUG target_node keys: {list(target_node.keys())}")
-            print(f"DEBUG source relevant_coins_at_node: {source_node.get('relevant_coins_at_node')}")
-            print(f"DEBUG target relevant_coins_at_node: {target_node.get('relevant_coins_at_node')}")
+            for coins in (source_node.get("relevant_coins_at_node") or {}).values():
+                for c in (coins or []):
+                    source_coin_ids.add(str(c[0]).strip())
 
-            # Hole alle relevanten Cluster/Münzen beider Knoten
-            source_relevant = source_node.get("relevant_coins_at_node", {}) or {}
-            target_relevant = target_node.get("relevant_coins_at_node", {}) or {}
+            for coins in (target_node.get("relevant_coins_at_node") or {}).values():
+                for c in (coins or []):
+                    target_coin_ids.add(str(c[0]).strip())
 
-            if isinstance(source_relevant, dict):
-                source_coins = set(source_relevant.keys())
-            else:
-                source_coins = set()
+            if filterGraphType != "_sim":
+                s_clusters = {k for k in (source_node.get("relevant_coins_at_node") or {}).keys() if k}
+                t_clusters = {k for k in (target_node.get("relevant_coins_at_node") or {}).keys() if k}
+                shared_c = sorted(s_clusters & t_clusters)
+                if shared_c:
+                    common_reasons.extend([f"Gemeinsamer Stempel-Cluster: {c}" for c in shared_c])
 
-            if isinstance(target_relevant, dict):
-                target_coins = set(target_relevant.keys())
-            else:
-                target_coins = set()
+    # 3. Für Similarity Networks (_sim): Run-Config & Münz-CSV auswerten
+    if filterGraphType == "_sim" and source_coin_ids and target_coin_ids:
+        cfg_pattern = os.path.join(cache_dir, "*", "config", "run_config", f"config{filterGraphType}{filterRunId}.json")
+        cfg_files = glob.glob(cfg_pattern)
 
-            print(f"DEBUG source_coins: {source_coins}")
-            print(f"DEBUG target_coins: {target_coins}")
+        if cfg_files:
+            with open(cfg_files[0], "r", encoding="utf-8") as f:
+                run_cfg = json.load(f)
 
-            # Versuch 1: Echte Schnittmenge
-            common_clusters = list(source_coins & target_coins)
-            print(f"DEBUG common_clusters (intersection): {common_clusters}")
+            net_settings = run_cfg.get("network_settings", {})
+            id_col = net_settings.get("id_attribute", "ID")
+            raw_csv_path = run_cfg.get("paths", {}).get("findspot_data", "")
+            base_dir = os.path.dirname(os.path.abspath(__file__))
 
-            # Versuch 2: Falls leer, zeige die Cluster des Quell- und Zielknotens als Vergleich an
-            if not common_clusters:
-                common_clusters = [
-                    f"{source}: {sorted(source_coins)[:5]}",
-                    f"{target}: {sorted(target_coins)[:5]}"
-                ]
+            # CSV-Pfad über alle möglichen Projektordner suchen
+            csv_path = ""
+            candidates = [
+                raw_csv_path,
+                os.path.join(base_dir, raw_csv_path),
+                os.path.join(base_dir, "Coin-Die-SNA-Interface", raw_csv_path),
+                config_manager.config.get("paths", {}).get("findspot_data", ""),
+                os.path.join(base_dir, config_manager.config.get("paths", {}).get("findspot_data", "")),
+                os.path.join(base_dir, "Coin-Die-SNA-Interface", config_manager.config.get("paths", {}).get("findspot_data", "")),
+            ]
+            for c in candidates:
+                if c and os.path.isfile(c):
+                    csv_path = c
+                    break
+            if not csv_path and raw_csv_path:
+                csv_path = find_file(base_dir, os.path.basename(raw_csv_path)) or ""
 
-    edge_data["common_clusters"] = common_clusters
+            target_attributes = []
+            edgetype_label = filterAvRv
+            for et in net_settings.get("edgetypes", []):
+                if et.get("id") == filterAvRv:
+                    edgetype_label = et.get("display_name", filterAvRv)
+                    attr = et.get("attribute", [])
+                    target_attributes = attr if isinstance(attr, list) else [attr]
+                    break
+
+            if csv_path and os.path.isfile(csv_path) and target_attributes:
+                try:
+                    # Trennzeichen anhand der ersten Zeile bestimmen
+                    with open(csv_path, "r", encoding="utf-8", errors="replace") as f_csv:
+                        first_line = f_csv.readline()
+                    sep = ";" if first_line.count(";") > first_line.count(",") else ","
+
+                    df = pd.read_csv(csv_path, sep=sep, dtype=str).fillna("")
+                    df.columns = [c.strip() for c in df.columns]
+
+                    # Passende ID-Spalte suchen (ignoriert Groß-/Kleinschreibung)
+                    matched_id_col = None
+                    for candidate_col in [id_col, "ID", "id", "coin_id"] + list(df.columns):
+                        actual_id = next((c for c in df.columns if c.lower() == candidate_col.lower()), None)
+                        if actual_id:
+                            cleaned = df[actual_id].str.strip().str.replace(r"\.0$", "", regex=True)
+                            if cleaned.isin(source_coin_ids).any():
+                                matched_id_col = actual_id
+                                df[actual_id] = cleaned
+                                break
+
+                    if matched_id_col:
+                        df_source = df[df[matched_id_col].isin(source_coin_ids)]
+                        df_target = df[df[matched_id_col].isin(target_coin_ids)]
+
+                        for col in target_attributes:
+                            norm_target = col.lower().replace("_", "").replace(" ", "")
+                            actual_col = next(
+                                (c for c in df.columns if c.lower().replace("_", "").replace(" ", "") == norm_target),
+                                None
+                            )
+                            if not actual_col:
+                                common_reasons.append(f"Spalte '{col}' nicht in CSV gefunden.")
+                                continue
+
+                            s_vals = df_source[actual_col].str.strip()
+                            t_vals = df_target[actual_col].str.strip()
+
+                            s_counts = s_vals[s_vals != ""].value_counts().to_dict()
+                            t_counts = t_vals[t_vals != ""].value_counts().to_dict()
+
+                            shared_vals = sorted(set(s_counts.keys()) & set(t_counts.keys()))
+                            if shared_vals:
+                                for val in shared_vals:
+                                    common_reasons.append(
+                                        f"<b>{actual_col}:</b> {val} ({source}: {s_counts[val]}×, {target}: {t_counts[val]}×)"
+                                    )
+                            else:
+                                s_list = ", ".join(f"{k} ({v}×)" for k, v in list(s_counts.items())[:5]) or "<i>keine Einträge / leer</i>"
+                                t_list = ", ".join(f"{k} ({v}×)" for k, v in list(t_counts.items())[:5]) or "<i>keine Einträge / leer</i>"
+                                common_reasons.append(f"<b>Dimension:</b> {edgetype_label} (<code>{actual_col}</code>)")
+                                common_reasons.append(f"<b>{source}:</b> {s_list}")
+                                common_reasons.append(f"<b>{target}:</b> {t_list}")
+                    else:
+                        common_reasons.append(
+                            f"ID-Spalte nicht zugeordnet. Vorhandene Spalten: {', '.join(df.columns[:8])}"
+                        )
+                except Exception as e:
+                    common_reasons.append(f"CSV-Lesefehler: {e}")
+
+            if not common_reasons:
+                common_reasons.append(
+                    f"Ähnlichkeits-Dimension: <b>{edgetype_label}</b> ({', '.join(target_attributes)})"
+                )
+
+    edge_data["common_clusters"] = common_reasons
     return jsonify(edge_data)
 
 if __name__ == "__main__":

@@ -3,7 +3,6 @@
 - @author Anna-Lena Buccoli (adapted from existing implementation)
  */
 
-
 import { openInspectorFs, openEdgeInspector } from "./inspector.js";
 /* ISC License
 
@@ -22,33 +21,16 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 */
 
-
-/**
-- Function to create the similarity network as forced directed graph
-- 
-- @param {Object} data - Network object
-- @param {Array} snaMetricsNode - Metrics of all edges
-- @param {Array} snaMetricsEdge - Metrics of all nodes
-- @param {Array} communities - Data of communities
-- @param {number} filterEdgeWeight - Minimum edge weight
-- @returns {Element} - SVG-Element of the network
-- 
-- Adapted from original "fdGraph" from "fdGraph.js"
-- Source: https://github.com/Mcsim13/Coin-Die-SNA (CC BY-NC-SA 4.0)
-- Modifications: remove cluster nodes, add filter for min edge weight, changes in node and link visualization, adjustments to the network layout calculation 
-- Modified by Anna-Lena Buccoli (2026)
- */
 function similarity_fdGraph(
     data, snaMetricsNode, snaMetricsEdge, communities, filterEdgeWeight
 ) {
-
     const width = 1000;
     const height = 600;
-    const turbo = t => d3.interpolateTurbo(0.1 + t*0.8);
-    const colorCommunities = d3.scaleOrdinal(d3.quantize(turbo, communities.length+1));
+    const turbo = t => d3.interpolateTurbo(0.1 + t * 0.8);
+    const colorCommunities = d3.scaleOrdinal(d3.quantize(turbo, communities.length + 1));
 
-    // Alle Kanten ab 0 laden, damit der Regler im Panel stufenlos von 0.00 bis 1.00 filtern kann
-    const links = data.edges.map(d => ({...d}));
+    // Load all edges from 0 so the slider in the panel can filter smoothly from 0.00 to 1.00
+    const links = data.edges.map(d => ({ ...d }));
     const nodes = data.nodes.map(d => ({ ...d }));
 
     nodes.forEach(node => {
@@ -60,7 +42,7 @@ function similarity_fdGraph(
                 node.degree_centrality = elem.degree_centrality;
             }
         }
-        if (communities.length > 0 && Object.keys(communities[0]).length > 0){
+        if (communities.length > 0 && Object.keys(communities[0]).length > 0) {
             for (let community of communities) {
                 if (community.nodes.includes(node.id)) {
                     node.community = community.id;
@@ -68,7 +50,7 @@ function similarity_fdGraph(
                 }
             }
         }
-    })
+    });
 
     links.forEach(edge => {
         for (let community of communities) {
@@ -79,15 +61,15 @@ function similarity_fdGraph(
                 }
             }
         }
-    })
-    
-    const opacityScale = d3.scaleQuantile().domain(nodes.map(d => d.weighted_degree)).range([0.2, 0.4, 0.6, 0.8, 1.0]);  
-    const strokeScale = d3.scaleSqrt().domain([0,1]).range([0.1,4]);
-    
+    });
+
+    const opacityScale = d3.scaleQuantile().domain(nodes.map(d => d.weighted_degree)).range([0.2, 0.4, 0.6, 0.8, 1.0]);
+    const strokeScale = d3.scaleSqrt().domain([0, 1]).range([0.1, 4]);
+
     const density = nodes.length > 1 ? links.length / (nodes.length * (nodes.length - 1)) : 0;
-    const collideRadius = d3.scaleSqrt().domain([0,100]).range([10,80]).clamp(true);
-    const chargeStrength = d3.scaleLinear().domain([0,1]).range([-50,-250]).clamp(true);
-    const linkDistance = d3.scaleLinear().domain([0,1]).range([5,200]).clamp(true);
+    const collideRadius = d3.scaleSqrt().domain([0, 100]).range([10, 80]).clamp(true);
+    const chargeStrength = d3.scaleLinear().domain([0, 1]).range([-50, -250]).clamp(true);
+    const linkDistance = d3.scaleLinear().domain([0, 1]).range([5, 200]).clamp(true);
 
     const simulation = d3.forceSimulation(nodes)
         .force("link", d3.forceLink(links).id(d => d.id).distance(d => linkDistance(density)))
@@ -98,7 +80,7 @@ function similarity_fdGraph(
         .alphaMin(0.001);
 
     const svg = d3.create("svg")
-        .attr("id","network")
+        .attr("id", "network")
         .attr("width", "100%")
         .attr("height", "100%")
         .attr("viewBox", [0, 0, width, height])
@@ -112,18 +94,16 @@ function similarity_fdGraph(
         .data(links)
         .join("line")
         .attr("stroke", d => d.community == null ? "gray" : colorCommunities(d.community))
-        .attr("stroke-width", d => strokeScale(d.weight))
-        .attr("class","link")
-        .on("click", function(event, d) {
-            console.log("Kante erfolgreich geklickt!", d);
-            
-            let sourceId = typeof d.source === "object" ? d.source.id : d.source;
-            let targetId = typeof d.target === "object" ? d.target.id : d.target;
-            
-            openEdgeInspector(sourceId, targetId, d);
-
-            d3.selectAll(".link").attr("class", "link");
-            d3.select(this).attr("class", "link sel");
+        .attr("stroke-width", d => Math.max(2, strokeScale(d.weight)))
+        .attr("class", "link")
+        .style("cursor", "pointer")
+        .on("click", (e, d) => {
+            e.stopPropagation();
+            const srcId = typeof d.source === "object" ? d.source.id : d.source;
+            const tgtId = typeof d.target === "object" ? d.target.id : d.target;
+            openEdgeInspector(srcId, tgtId, d);
+            link.attr("class", "link");
+            d3.select(e.currentTarget).attr("class", "link sel");
         });
 
     const node = g.append("g")
@@ -136,11 +116,11 @@ function similarity_fdGraph(
     node.append("circle")
         .attr("stroke", "#fff")
         .attr("stroke-width", 1.5)
-        .attr("r", (d) => 5 + Math.sqrt(d.betweenness_centrality * 100))
+        .attr("r", (d) => 5 + Math.sqrt((d.betweenness_centrality || 0) * 100))
         .attr("fill", d => d.community == null ? "gray" : colorCommunities(d.community))
         .attr("fill-opacity", d => opacityScale(d.weighted_degree));
 
-    // Hover-Tooltip für Ortsnamen
+    // Hover tooltip for node names
     node.append("title")
         .text(d => d.node_name);
 
@@ -161,20 +141,20 @@ function similarity_fdGraph(
     node.on("click", (e) => {
         let id = e.currentTarget.id;
         let clicked_node = nodes.find(d => d.id == id);
-        if ("lat" in clicked_node && "lon" in clicked_node){
+        if ("lat" in clicked_node && "lon" in clicked_node) {
             openInspectorFs(id, clicked_node, snaMetricsNode, true);
         } else {
             openInspectorFs(id, clicked_node, snaMetricsNode, false);
         }
-        
-        link.attr("class", "link");
-        let connectedLinks = link.filter(d => d.source.id == id || d.target.id == id)
-            .attr("class", "link sel");
-    })
-    
+
+        link.attr("class", "");
+        link.filter(d => d.source.id == id || d.target.id == id)
+            .attr("class", "sel");
+    });
+
     $("#close-inspector").on("click", () => {
-        link.attr("class", "link");
-    })
+        link.attr("class", "");
+    });
 
     function ticked() {
         link
@@ -186,7 +166,7 @@ function similarity_fdGraph(
         node
             .attr("cx", d => d.x)
             .attr("cy", d => d.y)
-            .attr("transform", d => `translate( ` + d.x + `,` + d.y + `)`);
+            .attr("transform", d => `translate(${d.x},${d.y})`);
     }
 
     function dragstarted(event) {
@@ -209,10 +189,10 @@ function similarity_fdGraph(
         .on("zoom", zoomed));
 
     function zoomed({ transform }) {
-        g.attr("transform", transform)
+        g.attr("transform", transform);
     }
 
-    // --- FILTER-MENÜ FÜR FORCE GRAPH (SIMILARITY NETWORK) ---
+    // --- FILTER MENU FOR FORCE GRAPH (SIMILARITY NETWORK) ---
     const graphContainer = document.getElementById("graph-container");
     if (graphContainer) {
         const existingFdPanel = document.getElementById("fd-sim-filter-panel");
@@ -259,22 +239,22 @@ function similarity_fdGraph(
                 align-items: center;
                 user-select: none;
             ">
-                <span>Netzwerk-Filter</span>
+                <span>Network Filter</span>
                 <span id="fd-sim-filter-toggle">▶</span>
             </div>
             <div id="fd-sim-filter-body" style="padding: 12px; display: none;">
                 
-                <!-- Fundort-Suche -->
+                <!-- Findspot Search -->
                 <div style="margin-bottom: 10px;">
-                    <label for="fd-sim-node-search" style="display: block; font-weight: 600; margin-bottom: 3px;">Fundort suchen:</label>
-                    <input type="text" id="fd-sim-node-search" placeholder="z.B. Nörvenich, Jülich..." style="width: 100%; box-sizing: border-box; padding: 5px 7px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px;">
+                    <label for="fd-sim-node-search" style="display: block; font-weight: 600; margin-bottom: 3px;">Search findspot:</label>
+                    <input type="text" id="fd-sim-node-search" placeholder="e.g. Nörvenich, Jülich..." style="width: 100%; box-sizing: border-box; padding: 5px 7px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px;">
                 </div>
 
-                <!-- Community-Filter -->
+                <!-- Community Filter -->
                 <div style="margin-bottom: 10px;">
                     <label for="fd-sim-community-filter" style="display: block; font-weight: 600; margin-bottom: 3px;">Community:</label>
                     <select id="fd-sim-community-filter" style="width: 100%; box-sizing: border-box; padding: 5px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px; background: white;">
-                        <option value="">Alle Communities (${communityIds.length})</option>
+                        <option value="">All communities (${communityIds.length})</option>
                         ${communityOptions}
                     </select>
                 </div>
@@ -287,30 +267,30 @@ function similarity_fdGraph(
                     </label>
                     <input type="range" id="fd-sim-weight-slider" min="0" max="1" value="${initialWeight}" step="0.01" style="width: 100%; cursor: pointer;">
                     <div style="display: flex; justify-content: space-between; font-size: 10px; color: #777;">
-                        <span>0.0 (Alle)</span>
-                        <span>1.0 (Identisch)</span>
+                        <span>0.0 (All)</span>
+                        <span>1.0 (Identical)</span>
                     </div>
                 </div>
 
-                <!-- Optionen & Reset -->
+                <!-- Options & Reset -->
                 <div style="border-top: 1px solid #eee; padding-top: 8px; display: flex; flex-direction: column; gap: 6px;">
                     <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;">
                         <input type="checkbox" id="fd-sim-toggle-links" checked style="cursor: pointer;">
-                        <span>Kanten anzeigen</span>
+                        <span>Show edges</span>
                     </label>
                     <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;">
                         <input type="checkbox" id="fd-sim-hide-isolated" style="cursor: pointer;">
-                        <span>Isolierte Orte ausblenden</span>
+                        <span>Hide isolated nodes</span>
                     </label>
                     <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;">
                         <input type="checkbox" id="fd-sim-toggle-labels" checked style="cursor: pointer;">
-                        <span>Ortsnamen anzeigen</span>
+                        <span>Show node labels</span>
                     </label>
                 </div>
 
                 <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
                     <div id="fd-sim-filter-stats" style="font-size: 11px; color: #666;">
-                        Orte: ${nodes.length} | Kanten: ${links.length}
+                        Nodes: ${nodes.length} | Edges: ${links.length}
                     </div>
                     <button id="fd-sim-reset-filters" style="padding: 3px 8px; font-size: 11px; cursor: pointer; background: #eee; border: 1px solid #ccc; border-radius: 4px;">
                         Reset
@@ -401,7 +381,7 @@ function similarity_fdGraph(
                 return "none";
             });
 
-            statsText.textContent = `Orte: ${visibleNodesCount} | Kanten: ${visibleLinksCount}`;
+            statsText.textContent = `Nodes: ${visibleNodesCount} | Edges: ${visibleLinksCount}`;
         }
 
         searchInput.addEventListener("input", applyFdSimFilters);
@@ -420,12 +400,9 @@ function similarity_fdGraph(
             labelsCheckbox.checked = true;
             applyFdSimFilters();
         });
-
-        applyFdSimFilters();
     }
 
     return svg.node();
 }
 
-
-export { similarity_fdGraph }
+export { similarity_fdGraph };

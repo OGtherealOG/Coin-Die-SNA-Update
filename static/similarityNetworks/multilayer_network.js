@@ -1,6 +1,6 @@
 /**
- * @file Create a 3d visualization of a multilayer network
- * @author Anna-Lena Buccoli
+- @file Create a 3d visualization of a multilayer network
+- @author Anna-Lena Buccoli
  */
 import { getRequest } from "../utils.js";
 import { openInspectorFs } from "./inspector.js";
@@ -21,13 +21,14 @@ let layerColors = new Map();
 let layerZPositions = new Map();
 let layerSpacing = 70; // Default distance between layers in z-direction
 let showNodeLabels = false; // Whether node labels should be displayed
+let currentMultilayerMinWeight = 0;
 
 
 /**
- * Get or generate random positions for nodes without GPS coordinates
- * 
- * @param {Object} data - Network data
- * @returns {Object} - Network data with coordinates for each node
+- Get or generate random positions for nodes without GPS coordinates
+- 
+- @param {Object} data - Network data
+- @returns {Object} - Network data with coordinates for each node
  */
 function generateRandomCoords(data){
     data.nodes.forEach(n => {
@@ -50,10 +51,10 @@ function generateRandomCoords(data){
 
 
 /**
- * Scale positions for nodes
- * 
- * @param {Object} data - Network data
- * @returns {Object} - Network data with scaled node positions
+- Scale positions for nodes
+- 
+- @param {Object} data - Network data
+- @returns {Object} - Network data with scaled node positions
  */
 function scaleCoords(data){
 
@@ -77,7 +78,7 @@ function scaleCoords(data){
 
 
 /**
- * Open multilayer network container and load the 3D visualization
+- Open multilayer network container and load the 3D visualization
  */
 async function openMultilayerNetwork() {
     $("#multilayer-network-container").show();
@@ -85,6 +86,7 @@ async function openMultilayerNetwork() {
     layerColors.clear();
     layerZPositions.clear();
     layerSpacing = 70;
+    currentMultilayerMinWeight = Number($("#edgeweight").val()) || 0;
 
     let data = await loadMultilayerNetwork();
     if (data){
@@ -99,25 +101,26 @@ async function openMultilayerNetwork() {
 
 
 /**
- * Load 3d visualization of the network
- * 
- * @param {Object} data - Network data
+- Load 3d visualization of the network
+- 
+- @param {Object} data - Network data
  */
 function showNetwork(data){
-    $("#multilayer-network-container").show();
-    $("#multilayer-network-container").html("");
-    let minEdgeWeight = $("#edgeweight").val();
-    let width =  document.getElementById("multilayer-network-container").clientWidth;
-    let height =  document.getElementById("multilayer-network-container").clientHeight;
+    const container = document.getElementById("multilayer-network-container");
+    $(container).show();
+    $(container).html("");
 
-    let network = create3DNetwork(data, minEdgeWeight, width, height);
+    let width = container.clientWidth;
+    let height = container.clientHeight;
 
-    document.getElementById("multilayer-network-container").appendChild(network);
+    let network = create3DNetwork(data, currentMultilayerMinWeight, width, height);
+    container.appendChild(network.canvas);
+    container.appendChild(network.filterPanel);
 }
 
 
 /**
- * Reload network visualization
+- Reload network visualization
  */
 async function reloadMultilayerNetwork(){
     let data = await loadMultilayerNetwork();
@@ -131,7 +134,7 @@ async function reloadMultilayerNetwork(){
 
 
 /**
- * Open network legend container
+- Open network legend container
  */
 async function openMultilayerLegend(){
 
@@ -214,9 +217,9 @@ async function openMultilayerLegend(){
 
 
 /**
- * Open node inspector for a selected node
- * 
- * @param {Object} nodeData - Data of a selected node
+- Open node inspector for a selected node
+- 
+- @param {Object} nodeData - Data of a selected node
  */
 async function openInspectorMultilayer(nodeData) {
 
@@ -232,9 +235,9 @@ async function openInspectorMultilayer(nodeData) {
 
 
 /**
- * Request the data of the selected network
- * 
- * @returns {Object} nodeData - Data of a selected node
+- Request the data of the selected network
+- 
+- @returns {Object} nodeData - Data of a selected node
  */
 async function loadMultilayerNetwork() {
 
@@ -272,14 +275,14 @@ async function loadMultilayerNetwork() {
 
 
 /**
- * Returns the color for the given layer or creates a new color
- * 
- * @param {string} layer - Name of a layer
- * @returns {Object} - Color of the layer
+- Returns the color for the given layer or creates a new color
+- 
+- @param {string} layer - Name of a layer
+- @returns {Object} - Color of the layer
  */
 function layerColor(layer) {
     if (!layerColors.has(layer)) {
-        let hue = layerColors.size / layers_config.length;
+        let hue = layerColors.size / (layers_config.length || 1);
         let color = new THREE.Color().setHSL(hue, 0.8, 0.4);
         layerColors.set(layer, color);
     }
@@ -288,11 +291,11 @@ function layerColor(layer) {
 
 
 /**
- * Returns the color for the given layer with saturation and lightness depending on the edge weight
- * 
- * @param {string} layer - Name of a layer
- * @param {number} weight - Weight of an edge
- * @returns {THREE.Color} - Color of the edge
+- Returns the color for the given layer with saturation and lightness depending on the edge weight
+- 
+- @param {string} layer - Name of a layer
+- @param {number} weight - Weight of an edge
+- @returns {THREE.Color} - Color of the edge
  */
 function edgeColor(layer, weight){
     let color = layerColor(layer).clone();
@@ -307,10 +310,10 @@ function edgeColor(layer, weight){
 
 
 /**
- * Calculate the z-Position for the given layer
- * 
- * @param {string} layer - Name of a layer
- * @returns {number} - Z-value for position
+- Calculate the z-Position for the given layer
+- 
+- @param {string} layer - Name of a layer
+- @returns {number} - Z-value for position
  */
 function layerZ(layer) {
     if (!layerZPositions.has(layer)) {
@@ -323,11 +326,11 @@ function layerZ(layer) {
 
 
 /**
- * Create a text sprite for a node label
- * 
- * @param {string} text - Label text
- * @param {THREE.Color} color - Text color
- * @returns {THREE.Sprite} - Sprite object
+- Create a text sprite for a node label
+- 
+- @param {string} text - Label text
+- @param {THREE.Color} color - Text color
+- @returns {THREE.Sprite} - Sprite object
  */
 function createLabelSprite(text, color) {
     let canvas = document.createElement("canvas");
@@ -355,13 +358,13 @@ function createLabelSprite(text, color) {
 
 
 /**
- * Create the 3D visualization of the multilayer network
- * 
- * @param {Object} data - Network object
- * @param {number} minEdgeWeight - Minimum edge weight
- * @param {number} width - Width of the graphic
- * @param {number} height - Height of the graphic
- * @returns {HTMLCanvasElement} - Multilayer network graphic
+- Create the 3D visualization of the multilayer network
+- 
+- @param {Object} data - Network object
+- @param {number} minEdgeWeight - Minimum edge weight
+- @param {number} width - Width of the graphic
+- @param {number} height - Height of the graphic
+- @returns {Object} - Canvas and filter panel elements
  */
 function create3DNetwork(data, minEdgeWeight, width=1000, height=600) {
 
@@ -381,6 +384,7 @@ function create3DNetwork(data, minEdgeWeight, width=1000, height=600) {
     // Nodes
     let geo = new THREE.SphereGeometry(4, 16, 16);
     let clickableNodes = [];
+    let labelSprites = [];
     let nodesPos = {}
     data.nodes.forEach(n => {
         if (checkedLayers.includes(n.layer)){
@@ -395,33 +399,44 @@ function create3DNetwork(data, minEdgeWeight, width=1000, height=600) {
             scene.add(node);
             clickableNodes.push(node);
 
-            if (showNodeLabels){
-                let label = createLabelSprite(n.node_name || n.id, layerColor(n.layer));
-                label.position.set(n.x, n.y + 12, n.z);
-                scene.add(label);
-            }
+            let label = createLabelSprite(n.node_name || n.id, layerColor(n.layer));
+            label.position.set(n.x, n.y + 12, n.z);
+            label.visible = showNodeLabels;
+            label.userData = { nodeId: String(n.id) };
+            scene.add(label);
+            labelSprites.push(label);
         }
     });
 
-    // Edges
+    // Edges (alle Kanten einmalig erzeugen, damit sie in Echtzeit ein-/ausgeblendet werden können)
+    let intraEdgeObjects = [];
+    let interEdgeObjects = [];
+
     data.edges.forEach(e => {
-        if ((e.weight >= minEdgeWeight) && (e.target_layer == e.source_layer) && (checkedLayers.includes(e.source_layer))){
-            let start = nodesPos[e.source]
+        if ((e.target_layer == e.source_layer) && (checkedLayers.includes(e.source_layer))){
+            let start = nodesPos[e.source];
             let end = nodesPos[e.target];
+            if (!start || !end) return;
             let geometry = new LineGeometry();
             geometry.setPositions([start.x, start.y, start.z, end.x, end.y, end.z]);
             let material = new LineMaterial({ color: edgeColor(e.source_layer, e.weight), linewidth: 1 + e.weight * 3 });
             let line = new Line2(geometry, material);
             line.computeLineDistances();
+            line.userData = e;
             scene.add(line);
+            intraEdgeObjects.push(line);
         } else if ((e.target_layer != e.source_layer) && (checkedLayers.includes(e.target_layer)) && checkedLayers.includes(e.source_layer)){
-            let points = [nodesPos[e.source], nodesPos[e.target]];
+            let start = nodesPos[e.source];
+            let end = nodesPos[e.target];
+            if (!start || !end) return;
             let geometry = new LineGeometry();
-            geometry.setPositions([points[0].x, points[0].y, points[0].z, points[1].x, points[1].y, points[1].z]);
+            geometry.setPositions([start.x, start.y, start.z, end.x, end.y, end.z]);
             let material = new LineMaterial({ color: 0x7c7c7c, linewidth: 0.5 });
             let line = new Line2(geometry, material);
             line.computeLineDistances();
+            line.userData = e;
             scene.add(line);
+            interEdgeObjects.push(line);
         }
     });
 
@@ -462,14 +477,14 @@ function create3DNetwork(data, minEdgeWeight, width=1000, height=600) {
     setTimeout(stopAnimation, 200);
    
 
-    // Open Node Inspector on click
+    // Open Node Inspector on click & Hover-Tooltip
     renderer.domElement.addEventListener('click', onClick, false);
     function onClick(event) {
         let rect = renderer.domElement.getBoundingClientRect();
         mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
         mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(mouse, camera);
-        let intersects = raycaster.intersectObjects(clickableNodes);
+        let intersects = raycaster.intersectObjects(clickableNodes.filter(n => n.visible));
 
         if (intersects.length > 0) {
             let clickedNode = intersects[0].object;
@@ -478,7 +493,255 @@ function create3DNetwork(data, minEdgeWeight, width=1000, height=600) {
         }
     }
 
-    return renderer.domElement;
+    renderer.domElement.addEventListener('mousemove', (event) => {
+        let rect = renderer.domElement.getBoundingClientRect();
+        mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        let intersects = raycaster.intersectObjects(clickableNodes.filter(n => n.visible));
+        if (intersects.length > 0) {
+            const d = intersects[0].object.userData;
+            renderer.domElement.title = `${d.node_name || d.id} (Layer: ${d.layer})`;
+            renderer.domElement.style.cursor = "pointer";
+        } else {
+            renderer.domElement.title = "";
+            renderer.domElement.style.cursor = "grab";
+        }
+    }, false);
+
+    // --- FILTER-MENÜ FÜR MULTILAYER NETWORK ---
+    const availableLayers = Array.from(new Set(clickableNodes.map(n => n.userData.layer)));
+    const layerOptions = availableLayers
+        .map(l => `<option value="${l}">Layer: ${l}</option>`)
+        .join("");
+
+    const panel = document.createElement("div");
+    panel.id = "ml-filter-panel";
+    panel.style.cssText = `
+        position: absolute;
+        top: 190px;
+        left: 12px;
+        z-index: 1001;
+        background: rgba(255, 255, 255, 0.96);
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+        font-family: sans-serif;
+        font-size: 13px;
+        color: #333;
+        width: 240px;
+        overflow: hidden;
+    `;
+
+    panel.innerHTML = `
+        <div id="ml-filter-header" style="
+            padding: 10px 12px;
+            background: #2b8cbe;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            user-select: none;
+        ">
+            <span>Netzwerk-Filter</span>
+            <span id="ml-filter-toggle">▶</span>
+        </div>
+        <div id="ml-filter-body" style="padding: 12px; display: none;">
+            
+            <!-- Fundort-Suche -->
+            <div style="margin-bottom: 10px;">
+                <label for="ml-node-search" style="display: block; font-weight: 600; margin-bottom: 3px;">Fundort suchen:</label>
+                <input type="text" id="ml-node-search" placeholder="z.B. Nörvenich, Jülich..." style="width: 100%; box-sizing: border-box; padding: 5px 7px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px;">
+            </div>
+
+            <!-- Layer-Schnellfilter -->
+            <div style="margin-bottom: 10px;">
+                <label for="ml-layer-filter" style="display: block; font-weight: 600; margin-bottom: 3px;">Layer:</label>
+                <select id="ml-layer-filter" style="width: 100%; box-sizing: border-box; padding: 5px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px; background: white;">
+                    <option value="">Alle aktiven Layer (${availableLayers.length})</option>
+                    ${layerOptions}
+                </select>
+            </div>
+
+            <!-- Min. Edge Weight Slider -->
+            <div style="margin-bottom: 10px;">
+                <label for="ml-weight-slider" style="display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 3px;">
+                    <span>Min. edge weight:</span>
+                    <span id="ml-weight-val" style="color: #2b8cbe;">${Number(minEdgeWeight).toFixed(2)}</span>
+                </label>
+                <input type="range" id="ml-weight-slider" min="0" max="1" value="${minEdgeWeight}" step="0.01" style="width: 100%; cursor: pointer;">
+                <div style="display: flex; justify-content: space-between; font-size: 10px; color: #777;">
+                    <span>0.0 (Alle)</span>
+                    <span>1.0 (Identisch)</span>
+                </div>
+            </div>
+
+            <!-- Optionen & Reset -->
+            <div style="border-top: 1px solid #eee; padding-top: 8px; display: flex; flex-direction: column; gap: 6px;">
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;">
+                    <input type="checkbox" id="ml-toggle-intra" checked style="cursor: pointer;">
+                    <span>Intra-Layer-Kanten</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;">
+                    <input type="checkbox" id="ml-toggle-inter" checked style="cursor: pointer;">
+                    <span>Inter-Layer-Kanten</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;">
+                    <input type="checkbox" id="ml-hide-isolated" style="cursor: pointer;">
+                    <span>Isolierte Orte ausblenden</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;">
+                    <input type="checkbox" id="ml-toggle-labels" ${showNodeLabels ? "checked" : ""} style="cursor: pointer;">
+                    <span>Ortsnamen anzeigen</span>
+                </label>
+            </div>
+
+            <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <div id="ml-filter-stats" style="font-size: 11px; color: #666;">
+                    Orte: ${clickableNodes.length} | Kanten: ${intraEdgeObjects.length + interEdgeObjects.length}
+                </div>
+                <button id="ml-reset-filters" style="padding: 3px 8px; font-size: 11px; cursor: pointer; background: #eee; border: 1px solid #ccc; border-radius: 4px;">
+                    Reset
+                </button>
+            </div>
+        </div>
+    `;
+
+    const header = panel.querySelector("#ml-filter-header");
+    const body = panel.querySelector("#ml-filter-body");
+    const toggleIcon = panel.querySelector("#ml-filter-toggle");
+    header.addEventListener("click", () => {
+        const isHidden = body.style.display === "none";
+        body.style.display = isHidden ? "block" : "none";
+        toggleIcon.textContent = isHidden ? "▼" : "▶";
+    });
+
+    const searchInput = panel.querySelector("#ml-node-search");
+    const layerSelect = panel.querySelector("#ml-layer-filter");
+    const weightSlider = panel.querySelector("#ml-weight-slider");
+    const weightVal = panel.querySelector("#ml-weight-val");
+    const intraCheckbox = panel.querySelector("#ml-toggle-intra");
+    const interCheckbox = panel.querySelector("#ml-toggle-inter");
+    const isolatedCheckbox = panel.querySelector("#ml-hide-isolated");
+    const labelsCheckbox = panel.querySelector("#ml-toggle-labels");
+    const resetBtn = panel.querySelector("#ml-reset-filters");
+    const statsText = panel.querySelector("#ml-filter-stats");
+
+    function applyMultilayerFilters() {
+        const query = searchInput.value.trim().toLowerCase();
+        const selectedLayer = layerSelect.value;
+        const minW = parseFloat(weightSlider.value);
+        currentMultilayerMinWeight = minW;
+
+        const showIntra = intraCheckbox.checked;
+        const showInter = interCheckbox.checked;
+        const hideIsolated = isolatedCheckbox.checked;
+        showNodeLabels = labelsCheckbox.checked;
+
+        weightVal.textContent = minW.toFixed(2);
+
+        const matchingNodeIds = new Set();
+        clickableNodes.forEach(mesh => {
+            const d = mesh.userData;
+            const matchesLayer = selectedLayer === "" || String(d.layer) === selectedLayer;
+            const matchesSearch = !query || (d.node_name && d.node_name.toLowerCase().includes(query));
+            if (matchesLayer && matchesSearch) {
+                matchingNodeIds.add(String(d.id));
+            }
+        });
+
+        let visibleLinksCount = 0;
+        const connectedNodeIds = new Set();
+
+        intraEdgeObjects.forEach(line => {
+            const e = line.userData;
+            const srcId = String(e.source);
+            const tgtId = String(e.target);
+
+            let isVisible = showIntra && ((e.weight || 0) >= minW);
+            if (isVisible) {
+                isVisible = query
+                    ? (matchingNodeIds.has(srcId) || matchingNodeIds.has(tgtId))
+                    : (matchingNodeIds.has(srcId) && matchingNodeIds.has(tgtId));
+            }
+
+            line.visible = isVisible;
+            if (isVisible) {
+                visibleLinksCount++;
+                connectedNodeIds.add(srcId);
+                connectedNodeIds.add(tgtId);
+            }
+        });
+
+        interEdgeObjects.forEach(line => {
+            const e = line.userData;
+            const srcId = String(e.source);
+            const tgtId = String(e.target);
+
+            let isVisible = showInter && (selectedLayer === "");
+            if (isVisible) {
+                isVisible = query
+                    ? (matchingNodeIds.has(srcId) || matchingNodeIds.has(tgtId))
+                    : (matchingNodeIds.has(srcId) && matchingNodeIds.has(tgtId));
+            }
+
+            line.visible = isVisible;
+            if (isVisible) {
+                visibleLinksCount++;
+                connectedNodeIds.add(srcId);
+                connectedNodeIds.add(tgtId);
+            }
+        });
+
+        let visibleNodesCount = 0;
+        const visibleNodeIdSet = new Set();
+        clickableNodes.forEach(mesh => {
+            const idStr = String(mesh.userData.id);
+            let isVisible = query
+                ? (matchingNodeIds.has(idStr) || connectedNodeIds.has(idStr))
+                : matchingNodeIds.has(idStr);
+
+            if (isVisible && hideIsolated && !connectedNodeIds.has(idStr)) {
+                isVisible = false;
+            }
+
+            mesh.visible = isVisible;
+            if (isVisible) {
+                visibleNodesCount++;
+                visibleNodeIdSet.add(idStr);
+            }
+        });
+
+        labelSprites.forEach(sprite => {
+            sprite.visible = showNodeLabels && visibleNodeIdSet.has(sprite.userData.nodeId);
+        });
+
+        statsText.textContent = `Orte: ${visibleNodesCount} | Kanten: ${visibleLinksCount}`;
+        renderer.render(scene, camera);
+    }
+
+    searchInput.addEventListener("input", applyMultilayerFilters);
+    layerSelect.addEventListener("change", applyMultilayerFilters);
+    weightSlider.addEventListener("input", applyMultilayerFilters);
+    intraCheckbox.addEventListener("change", applyMultilayerFilters);
+    interCheckbox.addEventListener("change", applyMultilayerFilters);
+    isolatedCheckbox.addEventListener("change", applyMultilayerFilters);
+    labelsCheckbox.addEventListener("change", applyMultilayerFilters);
+
+    resetBtn.addEventListener("click", () => {
+        searchInput.value = "";
+        layerSelect.value = "";
+        weightSlider.value = 0;
+        intraCheckbox.checked = true;
+        interCheckbox.checked = true;
+        isolatedCheckbox.checked = false;
+        applyMultilayerFilters();
+    });
+
+    applyMultilayerFilters();
+
+    return { canvas: renderer.domElement, filterPanel: panel };
 }
 
 

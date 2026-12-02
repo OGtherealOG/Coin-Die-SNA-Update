@@ -134,7 +134,7 @@ let loadGraphs = async () => {
     if (graphtype == ""){
         runId = "";
     }
-    let filterEdgeWeight = $("#edgeweight").val();
+    let filterEdgeWeight = Number($("#edgeweight").val()) || 0;
 
     const graphData = await getRequest("graphdata", { filterTime: time, filterAvRv: avrv, filterGraphType: graphtype, filterRunId: runId });
     if (graphData == 500) {
@@ -148,8 +148,9 @@ let loadGraphs = async () => {
 
     try {
         if (graphtype == "_sim"){
+            $("#graph-container").empty();
             let chart = similarity_fdGraph(graphData, snaMetricsNode, snaMetricsEdge, communities, filterEdgeWeight);
-            $("#graph-container").html(chart);
+            $("#graph-container").prepend(chart);
         } else {
             let chart = fdGraph(graphData, snaMetricsNode, snaMetricsEdge, communities);
             $("#graph-container").html(chart);
@@ -170,7 +171,7 @@ async function deleteFiles(runId){
 
 
 /**
- * Event Handler
+- Event Handler
  */
 $(() => {
     $("button#appearance").on("click", () => {
@@ -481,7 +482,7 @@ $(() => {
 
 
 /**
- * Start Script
+- Start Script
  */
 $(async () => {
     await initRunFilter("#runId-container");
@@ -492,3 +493,4 @@ $(async () => {
 
 
 export { openInspector, openInspectorFs, loadGraphs }
+

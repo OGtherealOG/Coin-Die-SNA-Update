@@ -1,0 +1,8 @@
+{
+"type": "FeatureCollection",
+"name": "networkx_export_edges_sim_2026-07-07_14-53-43",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"features": [
+{ "type": "Feature", "properties": { "source": "Ort B_C", "target": "Ort C_C", "weight": 0.5, "source_layer": "C", "target_layer": "C" }, "geometry": { "type": "LineString", "coordinates": [ [ 11.03087, 49.77261 ], [ 12.8213, 47.8485 ] ] } }
+]
+}

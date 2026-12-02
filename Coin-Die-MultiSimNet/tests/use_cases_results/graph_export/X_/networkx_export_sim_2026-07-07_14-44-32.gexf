@@ -1,0 +1,74 @@
+<?xml version='1.0' encoding='utf-8'?>
+<gexf xmlns="http://www.gexf.net/1.2draft" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.gexf.net/1.2draft http://www.gexf.net/1.2draft/gexf.xsd" version="1.2">
+  <meta lastmodifieddate="2026-07-07">
+    <creator>NetworkX 3.6.1</creator>
+  </meta>
+  <graph defaultedgetype="undirected" mode="static" name="">
+    <attributes mode="static" class="node">
+      <attribute id="0" title="category" type="string" />
+      <attribute id="1" title="node_name" type="string" />
+      <attribute id="2" title="num_coins_at_node" type="long" />
+      <attribute id="3" title="num_relevant_coins_at_node" type="long" />
+      <attribute id="4" title="relevant_coins_at_node" type="string" />
+      <attribute id="5" title="not_relevant_coins_at_node" type="string" />
+    </attributes>
+    <nodes>
+      <node id="testcoin1" label="testcoin1">
+        <attvalues>
+          <attvalue for="0" value="sim" />
+          <attvalue for="1" value="testcoin1" />
+          <attvalue for="2" value="1" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="{'1_a': [('testcoin1', '')], '2_r': [('testcoin1', '')]}" />
+          <attvalue for="5" value="{}" />
+        </attvalues>
+      </node>
+      <node id="testcoin2" label="testcoin2">
+        <attvalues>
+          <attvalue for="0" value="sim" />
+          <attvalue for="1" value="testcoin2" />
+          <attvalue for="2" value="1" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="{'2_a': [('testcoin2', '')], '1_r': [('testcoin2', '')]}" />
+          <attvalue for="5" value="{}" />
+        </attvalues>
+      </node>
+      <node id="testcoin3" label="testcoin3">
+        <attvalues>
+          <attvalue for="0" value="sim" />
+          <attvalue for="1" value="testcoin3" />
+          <attvalue for="2" value="1" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="{'1_a': [('testcoin3', '')], '3_r': [('testcoin3', '')]}" />
+          <attvalue for="5" value="{}" />
+        </attvalues>
+      </node>
+      <node id="testcoin4" label="testcoin4">
+        <attvalues>
+          <attvalue for="0" value="sim" />
+          <attvalue for="1" value="testcoin4" />
+          <attvalue for="2" value="1" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="{'3_a': [('testcoin4', '')], '2_r': [('testcoin4', '')]}" />
+          <attvalue for="5" value="{}" />
+        </attvalues>
+      </node>
+      <node id="testcoin5" label="testcoin5">
+        <attvalues>
+          <attvalue for="0" value="sim" />
+          <attvalue for="1" value="testcoin5" />
+          <attvalue for="2" value="1" />
+          <attvalue for="3" value="1" />
+          <attvalue for="4" value="{'4_a': [('testcoin5', '')], '2_r': [('testcoin5', '')]}" />
+          <attvalue for="5" value="{}" />
+        </attvalues>
+      </node>
+    </nodes>
+    <edges>
+      <edge source="testcoin1" target="testcoin3" id="0" weight="0.5" />
+      <edge source="testcoin1" target="testcoin4" id="1" weight="0.5" />
+      <edge source="testcoin1" target="testcoin5" id="2" weight="0.5" />
+      <edge source="testcoin4" target="testcoin5" id="3" weight="0.5" />
+    </edges>
+  </graph>
+</gexf>

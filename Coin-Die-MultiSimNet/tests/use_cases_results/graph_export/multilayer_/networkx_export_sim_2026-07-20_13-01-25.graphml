@@ -1,0 +1,148 @@
+<?xml version='1.0' encoding='utf-8'?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://graphml.graphdrawing.org/xmlns http://graphml.graphdrawing.org/xmlns/1.0/graphml.xsd"><key id="d12" for="edge" attr.name="weight" attr.type="long"/>
+<key id="d11" for="edge" attr.name="target_layer" attr.type="string"/>
+<key id="d10" for="edge" attr.name="source_layer" attr.type="string"/>
+<key id="d9" for="edge" attr.name="weight" attr.type="double"/>
+<key id="d8" for="node" attr.name="layer" attr.type="string"/>
+<key id="d7" for="node" attr.name="not_relevant_coins_at_node" attr.type="string"/>
+<key id="d6" for="node" attr.name="relevant_coins_at_node" attr.type="string"/>
+<key id="d5" for="node" attr.name="lon" attr.type="double"/>
+<key id="d4" for="node" attr.name="lat" attr.type="double"/>
+<key id="d3" for="node" attr.name="num_relevant_coins_at_node" attr.type="long"/>
+<key id="d2" for="node" attr.name="num_coins_at_node" attr.type="long"/>
+<key id="d1" for="node" attr.name="node_name" attr.type="string"/>
+<key id="d0" for="node" attr.name="category" attr.type="string"/>
+<graph edgedefault="undirected"><node id="Ort A_A">
+  <data key="d0">sim</data>
+  <data key="d1">Ort A</data>
+  <data key="d2">4</data>
+  <data key="d3">1</data>
+  <data key="d4">48.71677</data>
+  <data key="d5">11.49795</data>
+  <data key="d6">{'1_a': [('testcoin6', '')], '2_r': [('testcoin6', '')]}</data>
+  <data key="d7">{'1_a': [('testcoin1', '')], '3_a': [('testcoin9', '')], '5_a': [('testcoin13', '')], '2_r': [('testcoin1', '')], '4_r': [('testcoin9', '')], '5_r': [('testcoin13', '')]}</data>
+  <data key="d8">A</data>
+</node>
+<node id="Ort B_A">
+  <data key="d0">sim</data>
+  <data key="d1">Ort B</data>
+  <data key="d2">6</data>
+  <data key="d3">2</data>
+  <data key="d4">49.77261</data>
+  <data key="d5">11.03087</data>
+  <data key="d6">{'1_a': [('testcoin8', '')], '2_a': [('testcoin7', '')], '1_r': [('testcoin7', ''), ('testcoin8', '')]}</data>
+  <data key="d7">{'1_a': [('testcoin3', '')], '2_a': [('testcoin2', '')], '4_a': [('testcoin10', '')], '6_a': [('testcoin14', '')], '1_r': [('testcoin2', '')], '3_r': [('testcoin3', '')], '4_r': [('testcoin10', '')], '6_r': [('testcoin14', '')]}</data>
+  <data key="d8">A</data>
+</node>
+<node id="Ort A_B">
+  <data key="d0">sim</data>
+  <data key="d1">Ort A</data>
+  <data key="d2">4</data>
+  <data key="d3">1</data>
+  <data key="d4">48.71677</data>
+  <data key="d5">11.49795</data>
+  <data key="d6">{'3_a': [('testcoin9', '')], '4_r': [('testcoin9', '')]}</data>
+  <data key="d7">{'1_a': [('testcoin1', ''), ('testcoin6', '')], '5_a': [('testcoin13', '')], '2_r': [('testcoin1', ''), ('testcoin6', '')], '5_r': [('testcoin13', '')]}</data>
+  <data key="d8">B</data>
+</node>
+<node id="Ort B_B">
+  <data key="d0">sim</data>
+  <data key="d1">Ort B</data>
+  <data key="d2">6</data>
+  <data key="d3">1</data>
+  <data key="d4">49.77261</data>
+  <data key="d5">11.03087</data>
+  <data key="d6">{'4_a': [('testcoin10', '')], '4_r': [('testcoin10', '')]}</data>
+  <data key="d7">{'1_a': [('testcoin3', ''), ('testcoin8', '')], '2_a': [('testcoin2', ''), ('testcoin7', '')], '6_a': [('testcoin14', '')], '1_r': [('testcoin2', ''), ('testcoin7', ''), ('testcoin8', '')], '3_r': [('testcoin3', '')], '6_r': [('testcoin14', '')]}</data>
+  <data key="d8">B</data>
+</node>
+<node id="Ort C_B">
+  <data key="d0">sim</data>
+  <data key="d1">Ort C</data>
+  <data key="d2">5</data>
+  <data key="d3">2</data>
+  <data key="d4">47.8485</data>
+  <data key="d5">12.8213</data>
+  <data key="d6">{'3_a': [('testcoin11', ''), ('testcoin12', '')], '3_r': [('testcoin11', ''), ('testcoin12', '')]}</data>
+  <data key="d7">{'3_a': [('testcoin4', '')], '4_a': [('testcoin5', '')], '6_a': [('testcoin15', '')], '2_r': [('testcoin4', ''), ('testcoin5', '')], '7_r': [('testcoin15', '')]}</data>
+  <data key="d8">B</data>
+</node>
+<node id="Ort A_C">
+  <data key="d0">sim</data>
+  <data key="d1">Ort A</data>
+  <data key="d2">4</data>
+  <data key="d3">1</data>
+  <data key="d4">48.71677</data>
+  <data key="d5">11.49795</data>
+  <data key="d6">{'5_a': [('testcoin13', '')], '5_r': [('testcoin13', '')]}</data>
+  <data key="d7">{'1_a': [('testcoin1', ''), ('testcoin6', '')], '3_a': [('testcoin9', '')], '2_r': [('testcoin1', ''), ('testcoin6', '')], '4_r': [('testcoin9', '')]}</data>
+  <data key="d8">C</data>
+</node>
+<node id="Ort B_C">
+  <data key="d0">sim</data>
+  <data key="d1">Ort B</data>
+  <data key="d2">6</data>
+  <data key="d3">1</data>
+  <data key="d4">49.77261</data>
+  <data key="d5">11.03087</data>
+  <data key="d6">{'6_a': [('testcoin14', '')], '6_r': [('testcoin14', '')]}</data>
+  <data key="d7">{'1_a': [('testcoin3', ''), ('testcoin8', '')], '2_a': [('testcoin2', ''), ('testcoin7', '')], '4_a': [('testcoin10', '')], '1_r': [('testcoin2', ''), ('testcoin7', ''), ('testcoin8', '')], '3_r': [('testcoin3', '')], '4_r': [('testcoin10', '')]}</data>
+  <data key="d8">C</data>
+</node>
+<node id="Ort C_C">
+  <data key="d0">sim</data>
+  <data key="d1">Ort C</data>
+  <data key="d2">5</data>
+  <data key="d3">1</data>
+  <data key="d4">47.8485</data>
+  <data key="d5">12.8213</data>
+  <data key="d6">{'6_a': [('testcoin15', '')], '7_r': [('testcoin15', '')]}</data>
+  <data key="d7">{'3_a': [('testcoin11', ''), ('testcoin12', ''), ('testcoin4', '')], '4_a': [('testcoin5', '')], '2_r': [('testcoin4', ''), ('testcoin5', '')], '3_r': [('testcoin11', ''), ('testcoin12', '')]}</data>
+  <data key="d8">C</data>
+</node>
+<edge source="Ort A_A" target="Ort B_A" id="0">
+  <data key="d9">0.25</data>
+  <data key="d10">A</data>
+  <data key="d11">A</data>
+</edge>
+<edge source="Ort A_A" target="Ort A_B" id="0">
+  <data key="d12">0</data>
+  <data key="d10">A</data>
+  <data key="d11">B</data>
+</edge>
+<edge source="Ort B_A" target="Ort B_B" id="0">
+  <data key="d12">0</data>
+  <data key="d10">A</data>
+  <data key="d11">B</data>
+</edge>
+<edge source="Ort A_B" target="Ort B_B" id="0">
+  <data key="d9">0.5</data>
+  <data key="d10">B</data>
+  <data key="d11">B</data>
+</edge>
+<edge source="Ort A_B" target="Ort C_B" id="0">
+  <data key="d9">0.5</data>
+  <data key="d10">B</data>
+  <data key="d11">B</data>
+</edge>
+<edge source="Ort A_B" target="Ort A_C" id="0">
+  <data key="d12">0</data>
+  <data key="d10">B</data>
+  <data key="d11">C</data>
+</edge>
+<edge source="Ort B_B" target="Ort B_C" id="0">
+  <data key="d12">0</data>
+  <data key="d10">B</data>
+  <data key="d11">C</data>
+</edge>
+<edge source="Ort C_B" target="Ort C_C" id="0">
+  <data key="d12">0</data>
+  <data key="d10">B</data>
+  <data key="d11">C</data>
+</edge>
+<edge source="Ort B_C" target="Ort C_C" id="0">
+  <data key="d9">0.5</data>
+  <data key="d10">C</data>
+  <data key="d11">C</data>
+</edge>
+</graph></graphml>

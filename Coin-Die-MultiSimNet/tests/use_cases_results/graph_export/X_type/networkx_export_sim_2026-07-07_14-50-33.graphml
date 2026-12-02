@@ -1,0 +1,44 @@
+<?xml version='1.0' encoding='utf-8'?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://graphml.graphdrawing.org/xmlns http://graphml.graphdrawing.org/xmlns/1.0/graphml.xsd"><key id="d8" for="edge" attr.name="weight" attr.type="double"/>
+<key id="d7" for="node" attr.name="not_relevant_coins_at_node" attr.type="string"/>
+<key id="d6" for="node" attr.name="relevant_coins_at_node" attr.type="string"/>
+<key id="d5" for="node" attr.name="lon" attr.type="double"/>
+<key id="d4" for="node" attr.name="lat" attr.type="double"/>
+<key id="d3" for="node" attr.name="num_relevant_coins_at_node" attr.type="long"/>
+<key id="d2" for="node" attr.name="num_coins_at_node" attr.type="long"/>
+<key id="d1" for="node" attr.name="node_name" attr.type="string"/>
+<key id="d0" for="node" attr.name="category" attr.type="string"/>
+<graph edgedefault="undirected"><node id="Ort B">
+  <data key="d0">sim</data>
+  <data key="d1">Ort B</data>
+  <data key="d2">6</data>
+  <data key="d3">2</data>
+  <data key="d4">49.77261</data>
+  <data key="d5">11.03087</data>
+  <data key="d6">{'A': [('testcoin2', ''), ('testcoin3', '')]}</data>
+  <data key="d7">{'A': [('testcoin7', ''), ('testcoin8', '')], 'B': [('testcoin10', '')], 'C': [('testcoin14', '')]}</data>
+</node>
+<node id="Ort C">
+  <data key="d0">sim</data>
+  <data key="d1">Ort C</data>
+  <data key="d2">5</data>
+  <data key="d3">2</data>
+  <data key="d4">47.8485</data>
+  <data key="d5">12.8213</data>
+  <data key="d6">{'B': [('testcoin4', '')], 'C': [('testcoin5', '')]}</data>
+  <data key="d7">{'B': [('testcoin11', ''), ('testcoin12', '')], 'C': [('testcoin15', '')]}</data>
+</node>
+<node id="Ort A">
+  <data key="d0">sim</data>
+  <data key="d1">Ort A</data>
+  <data key="d2">4</data>
+  <data key="d3">1</data>
+  <data key="d4">48.71677</data>
+  <data key="d5">11.49795</data>
+  <data key="d6">{'A': [('testcoin1', '')]}</data>
+  <data key="d7">{'A': [('testcoin6', '')], 'B': [('testcoin9', '')], 'C': [('testcoin13', '')]}</data>
+</node>
+<edge source="Ort B" target="Ort A">
+  <data key="d8">1.0</data>
+</edge>
+</graph></graphml>

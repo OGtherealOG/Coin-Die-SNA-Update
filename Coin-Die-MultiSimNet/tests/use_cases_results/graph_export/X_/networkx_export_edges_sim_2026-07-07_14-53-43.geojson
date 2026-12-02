@@ -1,0 +1,10 @@
+{
+"type": "FeatureCollection",
+"name": "networkx_export_edges_sim_2026-07-07_14-53-43",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"features": [
+{ "type": "Feature", "properties": { "source": "Ort B", "target": "Ort A", "weight": 0.25 }, "geometry": { "type": "LineString", "coordinates": [ [ 11.03087, 49.77261 ], [ 11.49795, 48.71677 ] ] } },
+{ "type": "Feature", "properties": { "source": "Ort B", "target": "Ort C", "weight": 0.125 }, "geometry": { "type": "LineString", "coordinates": [ [ 11.03087, 49.77261 ], [ 12.8213, 47.8485 ] ] } },
+{ "type": "Feature", "properties": { "source": "Ort A", "target": "Ort C", "weight": 0.1666666667 }, "geometry": { "type": "LineString", "coordinates": [ [ 11.49795, 48.71677 ], [ 12.8213, 47.8485 ] ] } }
+]
+}

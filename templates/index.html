@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coin Die SNA</title>
+
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
+
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+        integrity="sha512-Evv84Mr4kqVGRNSgIGL/F/aIDqQb7xQ2vcrdIwxfjThSH8CSR7PBEakCr51Ck+w+/U6swU2Im1vVX0SVk9ABhg=="
+        crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/2.0.0-alpha/leaflet.css"
+        integrity="sha512-LPN9LDgfRWOAI5NzflmV0UmS9D2rz1/LVMX9uv1CJXmVopPOuoHtimoYHTI6XEfO0Ck2sUZzsv2/F7HroX5i6A=="
+        crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+    <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/2.0.0-alpha/leaflet-global.js"
+        integrity="sha512-hmPv7CCD+5RTbt5vJM/c+Myjwc26rnmEOsOoFT0Re9tcohWwR96Yg7k9fJnYkcEouCTDFLG44WouAqiLcHlk5Q=="
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+	<script src="https://unpkg.com/d3-force-3d"></script>
+	<script src="https://unpkg.com/dom-to-image@2.6.0/dist/dom-to-image.min.js"></script>
+	<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+	<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+	<script type="importmap">
+			{
+				"imports": {
+					"three": "https://cdn.jsdelivr.net/npm/three@0.183.1/build/three.module.js",
+					"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.183.1/examples/jsm/"
+				}
+			}
+		</script>
+
+
+    <script type="module" src="{{ url_for('static', filename='main.js') }}"></script>
+</head>
+
+<body class="white">
+    <div>
+        <div id="main-pages">
+			<div id="layer-comparison-container" style="height: 100vh; width: 100%; z-index: 1; padding: 64px 32px 32px 32px; overflow: scroll; display: none;">
+				<div class="flex" style="justify-content: space-between;">
+                    <h2 style="margin-bottom: 10px;">Layer comparison</h2>
+					<div class="flex">
+						<div id="runId-multilayer-container"></div>
+						<div id="avrvfilter-multilayer-container"></div>
+                        <div style="margin-top:6px;margin-right:6px"><i class="fa-solid fa-check" id="multilayer-check" style="display: none;"></i>
+						<i class="fa-solid fa-spinner fa-spin" id="multilayer-spinner" style="display: none;"></i></div>
+						<button class="primary" id="start-multilayer-analysis">Start Multilayer Similarity Analysis</button>
+					</div>
+				</div>
+				<div id="analysis-config"></div>
+				<div id="multilayer-analysis-results" class="list" style="flex-direction:column;">
+				</div>
+			</div>
+			<div id="multilayer-network-container" style="height: 100vh; width: 100%; z-index:1; display: none;">
+			</div>
+            <div id="graph-container" style="height: 100vh; width: 100%; z-index: 1; display: none;"></div>
+            <div id="map-container" style="height: 100vh; width: 100%; z-index: 2;"></div>
+            <div id="analysis-data-container"
+                style="height: 100vh; width: 100%; z-index: 1; padding: 64px 32px 32px 32px; overflow: scroll; display: none;">
+                <div class="flex" style="justify-content: space-between;">
+                    <h2 style="margin-bottom: 8px;">Analysis Data</h2>
+					<div>
+						<div>
+							<button class="plain" id="sna-pipeline-settings" style="padding: 6px 12px;"><i
+									class="fa-solid fa-gear" style="padding-right:4px"></i>Network configuration & filter</button>
+							<i class="fa-solid fa-spinner fa-spin" id="sna-spinner" style="display: none;"></i>
+							<i class="fa-solid fa-check" id="sna-check" style="display: none;"></i>
+							<button class="primary" id="start-sna">Start SNA Pipeline</button>
+						</div>
+						<div id="change-note" style="margin-top:8px"></div>
+					</div>
+                </div>
+                <p>
+                    Coin die data is expected to be in form of a json file containing coin id and die id (string or
+                    numeric) as key value pairs, e.g. {"coinid2372": "die25", ...}. Select which one should be used as
+                    reverse and obverse. For evaluation with the manual die study, the reverse dataset should contain
+                    "reverse" in the name. Click on any entry to see the coins per die distribution.
+                </p>
+                <div id="analysis-list" class="list">
+
+                </div>
+            </div>
+        </div>
+
+        <div id="tabbar-container" class="flex">
+            <div id="tabbar-header" class="flex">
+                <img src="{{ url_for('static', filename='logo.png') }}">
+                <h2>Coin Die SNA</h2>
+            </div>
+            <div id="tabbar">
+                <div class="flex">
+				    <button class="tab" id="multilayer-analysis-btn"><i class="fa-solid fa-chart-line"></i>Multilayer Analysis
+						</button>
+					<button class="tab" id="multilayer-network-btn"><i class="fa-solid fa-layer-group"></i>Multilayer Network
+						</button>
+                    <button class="tab" id="force-graph-btn"><i class="fa-solid fa-circle-nodes"></i>Force
+                        Graph</button>
+                    <button class="tab active" id="map-graph-btn"><i class="fa-solid fa-map-location-dot"></i>Map
+                        View</button>
+                    <button class="tab" id="analysis-data-btn"><i class="fa-solid fa-database"></i>Die Data</button>
+                    <div>
+                        <button class="plain" id="appearance" style="width: 32px; padding: 6px"><i
+                                class="fa-regular fa-moon"></i></button>
+                    </div>
+                </div>
+            </div>
+            <div id="toolbar">
+                <div class="flex" style="align-items: center;">
+					<div id="graphtype-container" style="position: relative;">
+                        <select id="graphtype" name="graphtype" style="width: auto; min-width: fit-content; padding-right: 35px">
+						    <option value="_sim">Similarity network</option>
+                            <option value="">Findspots + Cluster</option>
+                        </select>
+                        <i class="fa-solid fa-chevron-down" style="position: absolute; right: 15px; top: 7px; pointer-events: none;"></i>
+                    </div>
+                    <div style="position: relative;" id="avrvfilter-container"></div>
+                    <div style="height: 32px; padding: 0 8px;" id="layer-filter-container"></div>
+                </div>
+            </div>
+			<div id="filter-container">
+				<div id="filter-elements">
+					<div id="filter-bar" style="display:flex; flex-direction:row;">
+						<div style="padding-left: 4px; position: relative;" id="runId-container"></div>
+						<div id="visualization-info" style="display:none;"></div>
+					</div>
+					<div style="margin-top:8px; width:fit-content;">
+						<button class="primary" id="network-stats">Network legend & statistics</button>
+						<button class="primary" id="network-legend" style="display:none;">Network legend & settings</button>						
+					</div>
+				</div>
+				<div>
+					<button class="primary" id="download-network" style="width:fit-content;">Download image</button>
+				</div>
+			</div>
+        </div>
+		
+		
+        <div id="inspector-container" style="display: none;">
+            <div id="inspector">
+                <div class="flex">
+                    <div id="inspector-header" class="flex">
+                        <h2 id="inspector-heading">Inspector</h2>
+                        <button class="plain" id="close-inspector" style="padding: 6px; width: 32px; height: 32px;">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <div id="inspector-body">
+                        <div id="sna-section"></div>
+                        <div id="coin-section"></div>
+                        <div id="inspector-comparison-heading">
+                            <h3 style="margin: 8px 0">Keypoint-Visualization</h3>
+                            <p style="margin-top: 0;">Select two coins from above to see the
+                                keypoint-visualization.</p>
+                        </div>
+                        <div id="inspector-comparison"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+		
+		<div id="settings-container" style="display: none;">
+            <div id="settings">
+                <div class="flex">
+                    <div id="settings-header" class="flex">
+                        <h1 id="settings-heading">Settings</h1>
+						<div id="settings-tabbar"></div>
+                        <button class="plain" id="close-settings" style="padding: 6px; width: 32px; height: 32px;">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <div id="settings-body">
+                        <div id="settings-section"></div>
+                    </div>
+					<button class="primary" id="reload-sna-settings" style="display:none;margin:8px">Save & reload
+						<i class="fa-solid fa-spinner fa-spin" id="reload-spinner" style="display: none;"></i>
+					</button>
+					<button class="primary" id="save-sna-settings" style="display:none;margin:8px">Save settings
+						<i class="fa-solid fa-check" id="save-check" style="display: none;"></i>
+					</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</body>
+
+</html>

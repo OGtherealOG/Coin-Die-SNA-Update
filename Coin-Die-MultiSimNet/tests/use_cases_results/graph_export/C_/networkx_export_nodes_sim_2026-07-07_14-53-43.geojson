@@ -1,0 +1,10 @@
+{
+"type": "FeatureCollection",
+"name": "networkx_export_nodes_sim_2026-07-07_14-53-43",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"features": [
+{ "type": "Feature", "properties": { "id": "Ort A_C", "category": "sim", "node_name": "Ort A", "num_coins_at_node": 4, "num_relevant_coins_at_node": 1, "relevant_coins_at_node": "{'5_a': [('testcoin13', '')], '5_r': [('testcoin13', '')]}", "not_relevant_coins_at_node": "{'1_a': [('testcoin1', ''), ('testcoin6', '')], '3_a': [('testcoin9', '')], '2_r': [('testcoin1', ''), ('testcoin6', '')], '4_r': [('testcoin9', '')]}", "layer": "C" }, "geometry": { "type": "Point", "coordinates": [ 11.49795, 48.71677 ] } },
+{ "type": "Feature", "properties": { "id": "Ort B_C", "category": "sim", "node_name": "Ort B", "num_coins_at_node": 6, "num_relevant_coins_at_node": 1, "relevant_coins_at_node": "{'6_a': [('testcoin14', '')], '6_r': [('testcoin14', '')]}", "not_relevant_coins_at_node": "{'1_a': [('testcoin3', ''), ('testcoin8', '')], '2_a': [('testcoin2', ''), ('testcoin7', '')], '4_a': [('testcoin10', '')], '1_r': [('testcoin2', ''), ('testcoin7', ''), ('testcoin8', '')], '3_r': [('testcoin3', '')], '4_r': [('testcoin10', '')]}", "layer": "C" }, "geometry": { "type": "Point", "coordinates": [ 11.03087, 49.77261 ] } },
+{ "type": "Feature", "properties": { "id": "Ort C_C", "category": "sim", "node_name": "Ort C", "num_coins_at_node": 5, "num_relevant_coins_at_node": 1, "relevant_coins_at_node": "{'6_a': [('testcoin15', '')], '7_r': [('testcoin15', '')]}", "not_relevant_coins_at_node": "{'3_a': [('testcoin11', ''), ('testcoin12', ''), ('testcoin4', '')], '4_a': [('testcoin5', '')], '2_r': [('testcoin4', ''), ('testcoin5', '')], '3_r': [('testcoin11', ''), ('testcoin12', '')]}", "layer": "C" }, "geometry": { "type": "Point", "coordinates": [ 12.8213, 47.8485 ] } }
+]
+}

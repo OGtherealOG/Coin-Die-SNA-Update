@@ -1,0 +1,13 @@
+Flask
+networkx
+regex
+numpy
+scikit-learn
+matplotlib
+torch
+scikit-image
+opencv-python
+requests
+imageio
+tqdm
+playwright==1.60.0

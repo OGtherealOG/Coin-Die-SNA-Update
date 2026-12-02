@@ -478,7 +478,7 @@ async function openEdgeInspector(source, target, edgeData) {
         `;
     }
 
-    let commonHtml = `<div class="line"></div><label><b>Gemeinsamkeit:</b></label><br>`;
+    let commonHtml = `<div class="line"></div><label><b>Shared attributes / basis:</b></label><br>`;
     if (edgeMetrics.common_clusters && edgeMetrics.common_clusters.length > 0) {
         commonHtml += `<ul style="margin: 5px 0 0 15px; padding: 0;">`;
         for (let cluster of edgeMetrics.common_clusters) {
@@ -486,7 +486,7 @@ async function openEdgeInspector(source, target, edgeData) {
         }
         commonHtml += `</ul>`;
     } else {
-        commonHtml += `<label class="sec">Keine direkten gemeinsamen Cluster gelistet.</label>`;
+        commonHtml += `<label class="sec">No direct shared attributes or clusters listed.</label>`;
     }
     htmlSection += commonHtml;
 

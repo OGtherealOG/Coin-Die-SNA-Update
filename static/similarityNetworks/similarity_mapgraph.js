@@ -254,22 +254,22 @@ function similarity_mapGraph(
             align-items: center;
             user-select: none;
         ">
-            <span>Netzwerk-Filter</span>
+            <span>Network Filter</span>
             <span id="sim-filter-toggle">▶</span>
         </div>
         <div id="sim-filter-body" style="padding: 12px; display: none;">
             
-            <!-- Fundort-Suche -->
+            <!-- Findspot Search -->
             <div style="margin-bottom: 10px;">
-                <label for="sim-node-search" style="display: block; font-weight: 600; margin-bottom: 3px;">Fundort suchen:</label>
-                <input type="text" id="sim-node-search" placeholder="z.B. Nörvenich, Jülich..." style="width: 100%; box-sizing: border-box; padding: 5px 7px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px;">
+                <label for="sim-node-search" style="display: block; font-weight: 600; margin-bottom: 3px;">Search findspot:</label>
+                <input type="text" id="sim-node-search" placeholder="e.g. Nörvenich, Jülich..." style="width: 100%; box-sizing: border-box; padding: 5px 7px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px;">
             </div>
 
-            <!-- Community-Filter -->
+            <!-- Community Filter -->
             <div style="margin-bottom: 10px;">
                 <label for="sim-community-filter" style="display: block; font-weight: 600; margin-bottom: 3px;">Community:</label>
                 <select id="sim-community-filter" style="width: 100%; box-sizing: border-box; padding: 5px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px; background: white;">
-                    <option value="">Alle Communities (${communityIds.length})</option>
+                    <option value="">All communities (${communityIds.length})</option>
                     ${communityOptions}
                 </select>
             </div>
@@ -282,30 +282,30 @@ function similarity_mapGraph(
                 </label>
                 <input type="range" id="sim-weight-slider" min="0" max="1" value="${initialWeight}" step="0.01" style="width: 100%; cursor: pointer;">
                 <div style="display: flex; justify-content: space-between; font-size: 10px; color: #777;">
-                    <span>0.0 (Alle)</span>
-                    <span>1.0 (Identisch)</span>
+                    <span>0.0 (All)</span>
+                    <span>1.0 (Identical)</span>
                 </div>
             </div>
 
-            <!-- Optionen & Reset -->
+            <!-- Options & Reset -->
             <div style="border-top: 1px solid #eee; padding-top: 8px; display: flex; flex-direction: column; gap: 6px;">
                 <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;">
                     <input type="checkbox" id="sim-toggle-links" checked style="cursor: pointer;">
-                    <span>Kanten anzeigen</span>
+                    <span>Show edges</span>
                 </label>
                 <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;">
                     <input type="checkbox" id="sim-hide-isolated" style="cursor: pointer;">
-                    <span>Isolierte Orte ausblenden</span>
+                    <span>Hide isolated nodes</span>
                 </label>
                 <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;">
                     <input type="checkbox" id="sim-toggle-labels" style="cursor: pointer;">
-                    <span>Ortsnamen anzeigen</span>
+                    <span>Show node labels</span>
                 </label>
             </div>
 
             <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
                 <div id="sim-filter-stats" style="font-size: 11px; color: #666;">
-                    Orte: ${fsNodes.length} | Kanten: ${links.length}
+                    Nodes: ${fsNodes.length} | Edges: ${links.length}
                 </div>
                 <button id="sim-reset-filters" style="padding: 3px 8px; font-size: 11px; cursor: pointer; background: #eee; border: 1px solid #ccc; border-radius: 4px;">
                     Reset
@@ -398,7 +398,7 @@ function similarity_mapGraph(
             return "none";
         });
 
-        statsText.textContent = `Orte: ${visibleNodesCount} | Kanten: ${visibleLinksCount}`;
+        statsText.textContent = `Nodes: ${visibleNodesCount} | Edges: ${visibleLinksCount}`;
     }
 
     searchInput.addEventListener("input", applySimFilters);

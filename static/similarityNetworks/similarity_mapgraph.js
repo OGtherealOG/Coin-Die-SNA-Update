@@ -424,6 +424,3 @@ function similarity_mapGraph(
 }
 
 export { similarity_mapGraph };
-
-
-export { similarity_mapGraph }

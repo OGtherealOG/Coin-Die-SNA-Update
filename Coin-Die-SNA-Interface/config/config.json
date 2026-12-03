@@ -1,0 +1,77 @@
+{
+    "paths": {
+        "dataset-obverse": "",
+        "dataset-reverse": "",
+        "images_obverse": "",
+        "images_reverse": "",
+        "findspot_data": "",
+        "die_ground_truth": "",
+        "output_dir": "",
+        "temp_dir": "",
+        "cache_dir": "",
+        "sna_output_directory": ""
+    },
+    "visualization_settings": {
+        "method_id": 6,
+        "caching": true
+    },
+    "analysis_settings": {
+        "target_side": "obverse",
+        "active_pipeline": "auto_die_studies"
+    },
+    "pipelines": {
+        "die_study_tool": {
+            "install_path": "",
+            "parameters": {
+                "number_of_clusters": 50,
+                "matching_computation_method": 4,
+                "distance_computation_method": 2
+            }
+        },
+        "auto_die_studies": {
+            "install_path": "",
+            "parameters": {
+                "matching_algorithm": "XFeat",
+                "matching_params": {
+                    "XFeat-TopK": 10000,
+                    "RoMa-Threshold": 0.9
+                },
+                "filtering": true,
+                "clustering_algorithm": "AGLP"
+            }
+        },
+        "die_study": {
+            "install_path": "",
+            "die_study_tool_path": "",
+            "parameters": {
+                "number_of_clusters": 50,
+                "distance_computation_method": 13
+            }
+        }
+    },
+    "network_settings": {
+        "run_name": "",
+        "min_objects_per_node": 1,
+        "edge_weight_threshold": 0.0,
+        "n_perm": 1000,
+        "similarity_measure": "cosine",
+        "normalization": false,
+        "aggregated_layer_data": false,
+        "inter_layer_coupling": "categorical",
+        "network_export_format": [],
+        "sna_results_export_format": [],
+        "filter_range_difference": [],
+        "layers": [],
+        "edgetypes": [],
+        "id_attribute": "id",
+        "coin_description": [],
+        "node_attribute": "",
+        "node_coordinates": "csv",
+        "lat_attribute": "",
+        "lon_attribute": "",
+        "layers_attribute": "",
+        "layers_type": "continuous",
+        "filter": [],
+        "layers_attribute_end": ""
+    }
+}

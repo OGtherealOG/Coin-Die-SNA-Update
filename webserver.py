@@ -941,6 +941,7 @@ def delete_run():
 @app.route("/edgedetails")
 def edge_details():
     import pandas as pd
+    import re
 
     filterTime = request.args.get("filterTime", "X")
     filterAvRv = request.args.get("filterAvRv", "")
@@ -954,7 +955,7 @@ def edge_details():
     else:
         subdir = "*"
 
-    # 1. Edge-Metriken laden
+    # 1. Load edge metrics
     file_path_pattern = os.path.join(cache_dir, subdir, "SNA_results", f"{filterTime}_{filterAvRv}", f"edge_sna_metrics{filterGraphType}{filterRunId}.json")
     matching_files = glob.glob(file_path_pattern)
 
@@ -968,7 +969,7 @@ def edge_details():
                     edge_data = edge
                     break
 
-    # 2. Graphendaten laden (Münz-IDs pro Knoten)
+    # 2. Load graph data (coin IDs per node)
     graph_path_pattern = os.path.join(cache_dir, subdir, "graph_export", f"{filterTime}_{filterAvRv}", f"networkx_export{filterGraphType}{filterRunId}.json")
     graph_files = glob.glob(graph_path_pattern)
 
@@ -997,9 +998,58 @@ def edge_details():
                 t_clusters = {k for k in (target_node.get("relevant_coins_at_node") or {}).keys() if k}
                 shared_c = sorted(s_clusters & t_clusters)
                 if shared_c:
-                    common_reasons.extend([f"Gemeinsamer Stempel-Cluster: {c}" for c in shared_c])
+                    common_reasons.extend([f"Shared die cluster: {c}" for c in shared_c])
 
-    # 3. Für Similarity Networks (_sim): Run-Config & Münz-CSV auswerten
+    # Helper to resolve relative paths from config across project folders
+    def resolve_cfg_path(raw_path, base_dir):
+        if not raw_path:
+            return ""
+        candidates = [
+            raw_path,
+            os.path.join(base_dir, raw_path),
+            os.path.join(base_dir, "Coin-Die-SNA-Interface", raw_path),
+            os.path.join(os.path.dirname(base_dir), raw_path),
+        ]
+        for cand in candidates:
+            if cand and os.path.exists(cand):
+                return cand
+        return ""
+
+    # Helper to extract coin_id -> folder_type mapping from image directory structure
+    def get_folder_types_from_images(run_cfg, base_dir):
+        coin_to_types = {}
+        paths_cfg = run_cfg.get("paths", {})
+        img_roots = [
+            resolve_cfg_path(paths_cfg.get("images_obverse", ""), base_dir),
+            resolve_cfg_path(paths_cfg.get("images_reverse", ""), base_dir),
+            resolve_cfg_path(config_manager.config.get("paths", {}).get("images_obverse", ""), base_dir),
+            resolve_cfg_path(config_manager.config.get("paths", {}).get("images_reverse", ""), base_dir),
+        ]
+        visited_roots = set()
+        for root_dir in img_roots:
+            if not root_dir or not os.path.isdir(root_dir):
+                continue
+            norm_root = os.path.abspath(root_dir)
+            if norm_root in visited_roots:
+                continue
+            visited_roots.add(norm_root)
+
+            for sub_name in os.listdir(norm_root):
+                sub_path = os.path.join(norm_root, sub_name)
+                if not os.path.isdir(sub_path):
+                    continue
+                for fname in os.listdir(sub_path):
+                    fpath = os.path.join(sub_path, fname)
+                    if not os.path.isfile(fpath):
+                        continue
+                    stem = os.path.splitext(fname)[0].strip()
+                    # Strip trailing side suffix (_a, _r, _av, _rev, _obv) if present
+                    clean_id = re.sub(r"_(a|r|av|rev|obv)$", "", stem, flags=re.IGNORECASE)
+                    for cid in {stem, clean_id}:
+                        coin_to_types.setdefault(cid, set()).add(sub_name)
+        return coin_to_types
+
+    # 3. For Similarity Networks (_sim): evaluate run config, CSV & image folder structure
     if filterGraphType == "_sim" and source_coin_ids and target_coin_ids:
         cfg_pattern = os.path.join(cache_dir, "*", "config", "run_config", f"config{filterGraphType}{filterRunId}.json")
         cfg_files = glob.glob(cfg_pattern)
@@ -1013,20 +1063,8 @@ def edge_details():
             raw_csv_path = run_cfg.get("paths", {}).get("findspot_data", "")
             base_dir = os.path.dirname(os.path.abspath(__file__))
 
-            # CSV-Pfad über alle möglichen Projektordner suchen
-            csv_path = ""
-            candidates = [
-                raw_csv_path,
-                os.path.join(base_dir, raw_csv_path),
-                os.path.join(base_dir, "Coin-Die-SNA-Interface", raw_csv_path),
-                config_manager.config.get("paths", {}).get("findspot_data", ""),
-                os.path.join(base_dir, config_manager.config.get("paths", {}).get("findspot_data", "")),
-                os.path.join(base_dir, "Coin-Die-SNA-Interface", config_manager.config.get("paths", {}).get("findspot_data", "")),
-            ]
-            for c in candidates:
-                if c and os.path.isfile(c):
-                    csv_path = c
-                    break
+            csv_path = resolve_cfg_path(raw_csv_path, base_dir) or \
+                       resolve_cfg_path(config_manager.config.get("paths", {}).get("findspot_data", ""), base_dir)
             if not csv_path and raw_csv_path:
                 csv_path = find_file(base_dir, os.path.basename(raw_csv_path)) or ""
 
@@ -1039,9 +1077,10 @@ def edge_details():
                     target_attributes = attr if isinstance(attr, list) else [attr]
                     break
 
-            if csv_path and os.path.isfile(csv_path) and target_attributes:
+            df = None
+            matched_id_col = None
+            if csv_path and os.path.isfile(csv_path):
                 try:
-                    # Trennzeichen anhand der ersten Zeile bestimmen
                     with open(csv_path, "r", encoding="utf-8", errors="replace") as f_csv:
                         first_line = f_csv.readline()
                     sep = ";" if first_line.count(";") > first_line.count(",") else ","
@@ -1049,8 +1088,6 @@ def edge_details():
                     df = pd.read_csv(csv_path, sep=sep, dtype=str).fillna("")
                     df.columns = [c.strip() for c in df.columns]
 
-                    # Passende ID-Spalte suchen (ignoriert Groß-/Kleinschreibung)
-                    matched_id_col = None
                     for candidate_col in [id_col, "ID", "id", "coin_id"] + list(df.columns):
                         actual_id = next((c for c in df.columns if c.lower() == candidate_col.lower()), None)
                         if actual_id:
@@ -1059,49 +1096,98 @@ def edge_details():
                                 matched_id_col = actual_id
                                 df[actual_id] = cleaned
                                 break
-
-                    if matched_id_col:
-                        df_source = df[df[matched_id_col].isin(source_coin_ids)]
-                        df_target = df[df[matched_id_col].isin(target_coin_ids)]
-
-                        for col in target_attributes:
-                            norm_target = col.lower().replace("_", "").replace(" ", "")
-                            actual_col = next(
-                                (c for c in df.columns if c.lower().replace("_", "").replace(" ", "") == norm_target),
-                                None
-                            )
-                            if not actual_col:
-                                common_reasons.append(f"Spalte '{col}' nicht in CSV gefunden.")
-                                continue
-
-                            s_vals = df_source[actual_col].str.strip()
-                            t_vals = df_target[actual_col].str.strip()
-
-                            s_counts = s_vals[s_vals != ""].value_counts().to_dict()
-                            t_counts = t_vals[t_vals != ""].value_counts().to_dict()
-
-                            shared_vals = sorted(set(s_counts.keys()) & set(t_counts.keys()))
-                            if shared_vals:
-                                for val in shared_vals:
-                                    common_reasons.append(
-                                        f"<b>{actual_col}:</b> {val} ({source}: {s_counts[val]}×, {target}: {t_counts[val]}×)"
-                                    )
-                            else:
-                                s_list = ", ".join(f"{k} ({v}×)" for k, v in list(s_counts.items())[:5]) or "<i>keine Einträge / leer</i>"
-                                t_list = ", ".join(f"{k} ({v}×)" for k, v in list(t_counts.items())[:5]) or "<i>keine Einträge / leer</i>"
-                                common_reasons.append(f"<b>Dimension:</b> {edgetype_label} (<code>{actual_col}</code>)")
-                                common_reasons.append(f"<b>{source}:</b> {s_list}")
-                                common_reasons.append(f"<b>{target}:</b> {t_list}")
-                    else:
-                        common_reasons.append(
-                            f"ID-Spalte nicht zugeordnet. Vorhandene Spalten: {', '.join(df.columns[:8])}"
-                        )
                 except Exception as e:
-                    common_reasons.append(f"CSV-Lesefehler: {e}")
+                    common_reasons.append(f"CSV read error: {e}")
+
+            for col in target_attributes:
+                norm_target = col.lower().replace("_", "").replace(" ", "")
+                actual_col = None
+                if df is not None:
+                    actual_col = next(
+                        (c for c in df.columns if c.lower().replace("_", "").replace(" ", "") == norm_target),
+                        None
+                    )
+
+                # Case A: Column exists in CSV
+                if actual_col and df is not None and matched_id_col:
+                    df_source = df[df[matched_id_col].isin(source_coin_ids)]
+                    df_target = df[df[matched_id_col].isin(target_coin_ids)]
+
+                    s_vals = df_source[actual_col].str.strip()
+                    t_vals = df_target[actual_col].str.strip()
+
+                    s_counts = s_vals[s_vals != ""].value_counts().to_dict()
+                    t_counts = t_vals[t_vals != ""].value_counts().to_dict()
+
+                    shared_vals = sorted(set(s_counts.keys()) & set(t_counts.keys()))
+                    if shared_vals:
+                        for val in shared_vals:
+                            common_reasons.append(
+                                f"<b>{actual_col}:</b> {val} ({source}: {s_counts[val]}×, {target}: {t_counts[val]}×)"
+                            )
+                    else:
+                        s_list = ", ".join(f"{k} ({v}×)" for k, v in list(s_counts.items())[:5]) or "<i>no entries / empty</i>"
+                        t_list = ", ".join(f"{k} ({v}×)" for k, v in list(t_counts.items())[:5]) or "<i>no entries / empty</i>"
+                        common_reasons.append(f"<b>Dimension:</b> {edgetype_label} (<code>{actual_col}</code>)")
+                        common_reasons.append(f"<b>{source}:</b> {s_list}")
+                        common_reasons.append(f"<b>{target}:</b> {t_list}")
+
+                # Case B: Die cluster attributes (dataset-obverse / dataset-reverse) from graph JSON
+                elif norm_target in ("datasetobverse", "datasetreverse"):
+                    side_suffix = "_a" if norm_target == "datasetobverse" else "_r"
+                    s_clusters = {
+                        k for k in (source_node.get("relevant_coins_at_node") or {}).keys()
+                        if k and (k.endswith(side_suffix) or "_" not in k)
+                    }
+                    t_clusters = {
+                        k for k in (target_node.get("relevant_coins_at_node") or {}).keys()
+                        if k and (k.endswith(side_suffix) or "_" not in k)
+                    }
+                    shared_c = sorted(s_clusters & t_clusters)
+                    if shared_c:
+                        for c_id in shared_c:
+                            s_cnt = len((source_node.get("relevant_coins_at_node") or {}).get(c_id, []))
+                            t_cnt = len((target_node.get("relevant_coins_at_node") or {}).get(c_id, []))
+                            common_reasons.append(
+                                f"<b>{col}:</b> {c_id} ({source}: {s_cnt}×, {target}: {t_cnt}×)"
+                            )
+                    else:
+                        common_reasons.append(f"<b>{col}:</b> No shared die clusters between {source} and {target}")
+
+                # Case C: Attribute 'type' derived from image folder structure
+                elif norm_target == "type":
+                    coin_to_types = get_folder_types_from_images(run_cfg, base_dir)
+                    if coin_to_types:
+                        s_counts = {}
+                        for cid in source_coin_ids:
+                            for t_val in coin_to_types.get(cid, []):
+                                s_counts[t_val] = s_counts.get(t_val, 0) + 1
+
+                        t_counts = {}
+                        for cid in target_coin_ids:
+                            for t_val in coin_to_types.get(cid, []):
+                                t_counts[t_val] = t_counts.get(t_val, 0) + 1
+
+                        shared_vals = sorted(set(s_counts.keys()) & set(t_counts.keys()))
+                        if shared_vals:
+                            for val in shared_vals:
+                                common_reasons.append(
+                                    f"<b>type (folder):</b> {val} ({source}: {s_counts[val]}×, {target}: {t_counts[val]}×)"
+                                )
+                        else:
+                            s_list = ", ".join(f"{k} ({v}×)" for k, v in list(s_counts.items())[:5]) or "<i>none</i>"
+                            t_list = ", ".join(f"{k} ({v}×)" for k, v in list(t_counts.items())[:5]) or "<i>none</i>"
+                            common_reasons.append(f"<b>Dimension:</b> {edgetype_label} (<code>type</code>)")
+                            common_reasons.append(f"<b>{source}:</b> {s_list}")
+                            common_reasons.append(f"<b>{target}:</b> {t_list}")
+                    else:
+                        common_reasons.append("Attribute 'type' could not be resolved from image directories (images_obverse / images_reverse empty or not found).")
+                else:
+                    common_reasons.append(f"Column '{col}' not found in CSV.")
 
             if not common_reasons:
                 common_reasons.append(
-                    f"Ähnlichkeits-Dimension: <b>{edgetype_label}</b> ({', '.join(target_attributes)})"
+                    f"Similarity dimension: <b>{edgetype_label}</b> ({', '.join(target_attributes)})"
                 )
 
     edge_data["common_clusters"] = common_reasons
@@ -1113,3 +1199,4 @@ if __name__ == "__main__":
     
     vis_wrapper = VisualizationWrapper(config_manager)
     app.run(host="0.0.0.0", port=5001, debug=True, use_reloader=False)
+

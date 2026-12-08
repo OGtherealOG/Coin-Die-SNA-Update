@@ -142,7 +142,7 @@ function similarity_mapGraph(
         .attr("x", 0)
         .attr("y", 16)
         .text(d => d.node_name)
-        .style("display", "none");
+        .style("display", "null");
 
     fsNode.on("click", (e) => {
         let id = e.currentTarget.id;
@@ -298,7 +298,7 @@ function similarity_mapGraph(
                     <span>Hide isolated nodes</span>
                 </label>
                 <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;">
-                    <input type="checkbox" id="sim-toggle-labels" style="cursor: pointer;">
+                    <input type="checkbox" id="sim-toggle-labels" checked style="cursor: pointer;">
                     <span>Show node labels</span>
                 </label>
             </div>
@@ -414,7 +414,7 @@ function similarity_mapGraph(
         weightSlider.value = 0;
         linksCheckbox.checked = true;
         isolatedCheckbox.checked = false;
-        labelsCheckbox.checked = false;
+        labelsCheckbox.checked = true;
         applySimFilters();
     });
 

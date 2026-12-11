@@ -141,8 +141,7 @@ function similarity_mapGraph(
         .attr("font-size", 12)
         .attr("x", 0)
         .attr("y", 16)
-        .text(d => d.node_name)
-        .style("display", "null");
+        .text(d => d.node_name);
 
     fsNode.on("click", (e) => {
         let id = e.currentTarget.id;
@@ -223,6 +222,13 @@ function similarity_mapGraph(
         .map(c => `<option value="${c}">Community ${c}</option>`)
         .join("");
 
+    const hasUnassigned = fsNodes.some(d => d.community === undefined || d.community === null)
+        || links.some(d => d.community === undefined || d.community === null);
+
+    const noCommunityOption = hasUnassigned
+        ? `<option value="__none__">No community</option>`
+        : "";
+
     const initialWeight = Number(filterEdgeWeight) || 0;
 
     const panel = document.createElement("div");
@@ -270,6 +276,7 @@ function similarity_mapGraph(
                 <label for="sim-community-filter" style="display: block; font-weight: 600; margin-bottom: 3px;">Community:</label>
                 <select id="sim-community-filter" style="width: 100%; box-sizing: border-box; padding: 5px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px; background: white;">
                     <option value="">All communities (${communityIds.length})</option>
+                    ${noCommunityOption}
                     ${communityOptions}
                 </select>
             </div>
@@ -301,6 +308,16 @@ function similarity_mapGraph(
                     <input type="checkbox" id="sim-toggle-labels" checked style="cursor: pointer;">
                     <span>Show node labels</span>
                 </label>
+            </div>
+
+            <!-- Select Area -->
+            <div style="border-top: 1px solid #eee; padding-top: 8px; margin-top: 6px; display: flex; gap: 6px;">
+                <button type="button" id="sim-select-area" style="flex: 1; padding: 4px 6px; font-size: 11px; cursor: pointer; background: #e7f3fa; border: 1px solid #2b8cbe; color: #2b8cbe; border-radius: 4px;">
+                    Select area
+                </button>
+                <button type="button" id="sim-clear-area" style="padding: 4px 6px; font-size: 11px; cursor: pointer; background: #eee; border: 1px solid #ccc; border-radius: 4px; display: none;">
+                    Clear area
+                </button>
             </div>
 
             <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
@@ -337,6 +354,164 @@ function similarity_mapGraph(
     const resetBtn = panel.querySelector("#sim-reset-filters");
     const statsText = panel.querySelector("#sim-filter-stats");
 
+    let selectedAreaBox = null;
+    let selectedAreaGeo = null;
+    let isDrawingArea = false;
+    let startPoint = null;
+
+    const selectAreaBtn = panel.querySelector("#sim-select-area");
+    const clearAreaBtn = panel.querySelector("#sim-clear-area");
+
+    const selectionRect = g.append("rect")
+        .attr("class", "area-selection-rect")
+        .attr("fill", "#2b8cbe")
+        .attr("fill-opacity", 0.14)
+        .attr("stroke", "#2b8cbe")
+        .attr("stroke-width", 2)
+        .attr("stroke-dasharray", "5, 4")
+        .attr("display", "none")
+        .style("pointer-events", "none");
+
+    function eventToLayerPoint(e) {
+        const rect = mapContainer.getBoundingClientRect();
+        const containerPoint = {
+            x: e.clientX - rect.left,
+            y: e.clientY - rect.top
+        };
+        if (typeof map.containerPointToLayerPoint === "function") {
+            return map.containerPointToLayerPoint(containerPoint);
+        }
+        return containerPoint;
+    }
+
+    function layerPointToLatLngSafe(pt) {
+        if (typeof map.layerPointToLatLng === "function") {
+            return map.layerPointToLatLng(pt);
+        }
+        if (typeof map.containerPointToLatLng === "function") {
+            return map.containerPointToLatLng(pt);
+        }
+        return null;
+    }
+
+    function latLngToLayerPointSafe(latlng) {
+        if (latlng && typeof map.latLngToLayerPoint === "function") {
+            return map.latLngToLayerPoint(latlng);
+        }
+        return null;
+    }
+
+    function updateSelectionRect(p1, p2, dashed = true) {
+        const left = Math.min(p1.x, p2.x);
+        const right = Math.max(p1.x, p2.x);
+        const top = Math.min(p1.y, p2.y);
+        const bottom = Math.max(p1.y, p2.y);
+
+        selectionRect
+            .attr("x", left)
+            .attr("y", top)
+            .attr("width", Math.max(0, right - left))
+            .attr("height", Math.max(0, bottom - top))
+            .attr("stroke-dasharray", dashed ? "5, 4" : null)
+            .attr("display", null);
+
+        return { left, right, top, bottom };
+    }
+
+    function refreshSelectionRect() {
+        if (!selectedAreaGeo) return;
+        const p1 = latLngToLayerPointSafe(selectedAreaGeo.start);
+        const p2 = latLngToLayerPointSafe(selectedAreaGeo.end);
+        if (p1 && p2) {
+            selectedAreaBox = updateSelectionRect(p1, p2, false);
+        }
+    }
+
+    function setDrawingMode(active) {
+        isDrawingArea = active;
+        if (active) {
+            selectAreaBtn.textContent = "Cancel selection";
+            map.dragging.disable();
+            mapContainer.style.cursor = "crosshair";
+            svg.style("pointer-events", "none");
+        } else {
+            startPoint = null;
+            selectAreaBtn.textContent = "Select area";
+            map.dragging.enable();
+            mapContainer.style.cursor = "";
+            svg.style("pointer-events", null);
+        }
+    }
+
+    function clearSelectedArea() {
+        selectedAreaBox = null;
+        selectedAreaGeo = null;
+        setDrawingMode(false);
+        clearAreaBtn.style.display = "none";
+        selectionRect.attr("display", "none");
+        applySimFilters();
+    }
+
+    selectAreaBtn.addEventListener("click", () => {
+        if (isDrawingArea) {
+            clearSelectedArea();
+            return;
+        }
+        setDrawingMode(true);
+    });
+
+    clearAreaBtn.addEventListener("click", clearSelectedArea);
+
+    const onMouseDown = (e) => {
+        if (!isDrawingArea || e.button !== 0) return;
+        startPoint = eventToLayerPoint(e);
+        updateSelectionRect(startPoint, startPoint, true);
+    };
+
+    const onMouseMove = (e) => {
+        if (!isDrawingArea || !startPoint) return;
+        const currentPoint = eventToLayerPoint(e);
+        updateSelectionRect(startPoint, currentPoint, true);
+    };
+
+    const onMouseUp = (e) => {
+        if (!isDrawingArea || !startPoint) return;
+        const endPoint = eventToLayerPoint(e);
+        const box = updateSelectionRect(startPoint, endPoint, false);
+
+        if ((box.right - box.left) > 4 && (box.bottom - box.top) > 4) {
+            selectedAreaBox = box;
+            const geoStart = layerPointToLatLngSafe(startPoint);
+            const geoEnd = layerPointToLatLngSafe(endPoint);
+            selectedAreaGeo = (geoStart && geoEnd) ? { start: geoStart, end: geoEnd } : null;
+            clearAreaBtn.style.display = "inline-block";
+        } else {
+            selectedAreaBox = null;
+            selectedAreaGeo = null;
+            clearAreaBtn.style.display = "none";
+            selectionRect.attr("display", "none");
+        }
+
+        setDrawingMode(false);
+        applySimFilters();
+    };
+
+    mapContainer.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+
+    const origDrawAndUpdate = drawAndUpdate;
+    drawAndUpdate = function () {
+        origDrawAndUpdate();
+        refreshSelectionRect();
+        if (typeof applySimFilters === "function") {
+            applySimFilters();
+        }
+    };
+    map.off("moveend", origDrawAndUpdate);
+    map.on("moveend", drawAndUpdate);
+    refreshSelectionRect();
+
     function applySimFilters() {
         const query = searchInput.value.trim().toLowerCase();
         const selectedComm = communitySelect.value;
@@ -349,10 +524,25 @@ function similarity_mapGraph(
         nodeLabels.style("display", showLabels ? null : "none");
 
         const matchingNodeIds = new Set();
+        const areaIncludedNodeIds = new Set();
         fsNodes.forEach(d => {
-            const matchesComm = selectedComm === "" || String(d.community) === selectedComm;
+            const nodePoint = (d.lat !== undefined && d.lon !== undefined && typeof map.latLngToLayerPoint === "function")
+                ? map.latLngToLayerPoint([d.lat, d.lon])
+                : { x: d.x, y: d.y };
+            const matchesArea = !selectedAreaBox || (
+                nodePoint.x !== undefined && nodePoint.y !== undefined &&
+                nodePoint.x >= selectedAreaBox.left && nodePoint.x <= selectedAreaBox.right &&
+                nodePoint.y >= selectedAreaBox.top && nodePoint.y <= selectedAreaBox.bottom
+            );
+            if (matchesArea) {
+                areaIncludedNodeIds.add(String(d.id));
+            }
+
+            const isUnassignedNode = d.community === undefined || d.community === null;
+            const matchesComm = selectedComm === ""
+                || (selectedComm === "__none__" ? isUnassignedNode : String(d.community) === selectedComm);
             const matchesSearch = !query || (d.node_name && d.node_name.toLowerCase().includes(query));
-            if (matchesComm && matchesSearch) {
+            if (matchesComm && matchesSearch && matchesArea) {
                 matchingNodeIds.add(String(d.id));
             }
         });
@@ -364,12 +554,25 @@ function similarity_mapGraph(
             if (!showLinks) return "none";
             if ((d.weight || 0) < minWeight) return "none";
 
-            const srcId = String(d.source.id);
-            const tgtId = String(d.target.id);
+            const isUnassignedEdge = d.community === undefined || d.community === null;
+            if (selectedComm === "__none__" && !isUnassignedEdge) return "none";
+            if (selectedComm !== "" && selectedComm !== "__none__" && String(d.community) !== selectedComm) return "none";
 
-            let isEdgeVisible = query
-                ? (matchingNodeIds.has(srcId) || matchingNodeIds.has(tgtId))
-                : (matchingNodeIds.has(srcId) && matchingNodeIds.has(tgtId));
+            const srcId = String(typeof d.source === "object" ? d.source.id : d.source);
+            const tgtId = String(typeof d.target === "object" ? d.target.id : d.target);
+
+            if (selectedAreaBox && !(areaIncludedNodeIds.has(srcId) || areaIncludedNodeIds.has(tgtId))) {
+                return "none";
+            }
+
+            let isEdgeVisible;
+            if (selectedComm === "__none__") {
+                isEdgeVisible = isUnassignedEdge;
+            } else if (query) {
+                isEdgeVisible = matchingNodeIds.has(srcId) || matchingNodeIds.has(tgtId);
+            } else {
+                isEdgeVisible = matchingNodeIds.has(srcId) && matchingNodeIds.has(tgtId);
+            }
 
             if (isEdgeVisible) {
                 visibleLinksCount++;
@@ -383,7 +586,7 @@ function similarity_mapGraph(
         let visibleNodesCount = 0;
         fsNode.style("display", d => {
             const idStr = String(d.id);
-            let isNodeVisible = query
+            let isNodeVisible = (query || selectedComm === "__none__")
                 ? (matchingNodeIds.has(idStr) || connectedNodeIds.has(idStr))
                 : matchingNodeIds.has(idStr);
 
@@ -415,7 +618,7 @@ function similarity_mapGraph(
         linksCheckbox.checked = true;
         isolatedCheckbox.checked = false;
         labelsCheckbox.checked = true;
-        applySimFilters();
+        clearSelectedArea();
     });
 
     applySimFilters();

@@ -234,54 +234,141 @@ def start_sna_pipeline():
     return jsonify({"text": filterTime + "_" + filterAvRv})
 
 
+def _validate_inputs_and_csv(cfg):
+    import pandas as pd
+    errors = []
+    warnings = []
+
+    paths = cfg.get("paths", {})
+    net_settings = cfg.get("network_settings", {})
+
+    # 1. Check file and directory paths
+    csv_path = paths.get("findspot_data", "")
+    if not csv_path or not os.path.isfile(csv_path):
+        errors.append(f"CSV file not found: '{csv_path}'")
+        return errors, warnings
+
+    out_dir = config_manager.get_output_dir() if hasattr(config_manager, "get_output_dir") else paths.get("output_dir", "")
+    for key, label in [
+        ("images_obverse", "Coin images obverse"),
+        ("images_reverse", "Coin images reverse"),
+        ("dataset-obverse", "Die study obverse"),
+        ("dataset-reverse", "Die study reverse"),
+    ]:
+        p = paths.get(key, "")
+        if p and not os.path.exists(p) and not (out_dir and os.path.exists(os.path.join(out_dir, p))):
+            warnings.append(f"{label}: Path does not exist ('{p}').")
+
+    # 2. Check CSV structure & coordinates per findspot
+    try:
+        with open(csv_path, "r", encoding="utf-8", errors="replace") as f:
+            first_line = f.readline()
+        sep = ";" if first_line.count(";") > first_line.count(",") else ","
+        df = pd.read_csv(csv_path, sep=sep, dtype=str).fillna("")
+        df.columns = [c.strip() for c in df.columns]
+
+        if df.empty:
+            errors.append("The CSV file contains no data rows.")
+            return errors, warnings
+
+        id_col = net_settings.get("id_attribute", "ID")
+        if id_col not in df.columns:
+            errors.append(f"ID column '{id_col}' is missing in the CSV (available: {', '.join(df.columns)}).")
+
+        lat_col = next((c for c in df.columns if c.lower() in ("lat", "latitude", "y")), None)
+        lon_col = next((c for c in df.columns if c.lower() in ("lon", "lng", "longitude", "x")), None)
+        fs_col = next((c for c in df.columns if c.lower() in ("findspot", "fundort", "site", "location")), None)
+
+        if not lat_col or not lon_col:
+            warnings.append("No coordinate columns (lat/lon) found in the CSV – Map View is unavailable.")
+        else:
+            missing_coords = []
+            invalid_coords = []
+            for idx, row in df.iterrows():
+                label = row[fs_col].strip() if fs_col and row[fs_col].strip() else f"Row {idx + 2}"
+                raw_lat = row[lat_col].strip().replace(",", ".")
+                raw_lon = row[lon_col].strip().replace(",", ".")
+                if not raw_lat or not raw_lon:
+                    missing_coords.append(label)
+                else:
+                    try:
+                        float(raw_lat)
+                        float(raw_lon)
+                    except ValueError:
+                        invalid_coords.append(f"{label} ({raw_lat}, {raw_lon})")
+
+            if missing_coords:
+                uniq = sorted(set(missing_coords))
+                warnings.append(
+                    f"Missing coordinates for {len(uniq)} findspot(s) – may disable Map View: "
+                    + ", ".join(uniq[:10]) + (" ..." if len(uniq) > 10 else "")
+                )
+            if invalid_coords:
+                warnings.append(f"Invalid coordinate format for: {', '.join(invalid_coords[:5])}")
+
+        # 3. Validate configured edge-type attributes against CSV columns
+        for et in net_settings.get("edgetypes", []):
+            et_name = et.get("display_name") or et.get("id") or "Unnamed"
+            attrs = et.get("attribute", [])
+            if isinstance(attrs, str):
+                attrs = [attrs]
+            if not attrs:
+                warnings.append(f"Edge type '{et_name}' has no attributes and will be ignored.")
+            for a in attrs:
+                if a not in df.columns and a not in ("dataset-obverse", "dataset-reverse", "type"):
+                    warnings.append(f"Edge type '{et_name}': Column '{a}' does not exist in the CSV.")
+
+    except Exception as e:
+        errors.append(f"Error reading CSV file: {e}")
+
+    return errors, warnings
+
+
 @app.route("/snapipelineall", methods=["POST"])
 def start_sna_pipeline_all():
-    """
-    API endpoint to execute the SNA pipeline for ALL defined combinations of time periods and coin sides.
+    errors, warnings = _validate_inputs_and_csv(config_manager.config)
 
-    Iterates through sides ['', 'r', 'a'] and time periods ['X', 'A', ..., 'U'] and
-    runs the analysis for each combination sequentially. Errors in individual runs are logged
-    but do not stop the entire process.
+    # Abort immediately and report errors if the CSV itself is missing or invalid
+    if errors:
+        return jsonify({
+            "text": "SNA Pipeline aborted – please check errors.",
+            "errors": errors,
+            "warnings": warnings
+        })
 
-    Retrieves and set default config data and calculates the similarity networks from submodule.
-
-    Returns:
-        Response: JSON confirmation message when all pipelines have finished.
-    """
+    pipeline_errors = []
     for filterAvRv in ["", "r", "a"]:
         for filterTime in ["X", "A", "B", "C", "D", "E", "F", "G", "H", "P", "U"]:
             try:
                 social_network_analysis_pipeline(filterTime, filterAvRv)
             except Exception as e:
-                print(
-                    f"\033[91m{10 * '='} [{filterTime}_{filterAvRv}] ERROR in SNA Pipeline: {e} {10 * '='}\033[00m")
-
-                # Print the full stack trace for detailed debugging
+                print(f"\033[91m{10 * '='} [{filterTime}_{filterAvRv}] ERROR in SNA Pipeline: {e} {10 * '='}\033[00m")
                 traceback.print_exc()
+                pipeline_errors.append(f"[{filterTime}_{filterAvRv}]: {e}")
 
-                # Print a separator for clarity
-                print("-" * 50)
+    if pipeline_errors:
+        warnings.append(f"SNA sub-pipelines with errors ({len(pipeline_errors)}): " + "; ".join(pipeline_errors[:3]))
 
     # Get the network config for similarity networks
     output_dir = config_manager.get_output_dir()
     analysis_file_a = config_manager.get_current_analysis_file("a")
     analysis_file_r = config_manager.get_current_analysis_file("r")
     analysis_files = config_manager.get_combined_analysis_file_name()
-    
+
     network_config = copy.deepcopy(config_manager.config)
-    if network_config["paths"]["dataset-obverse"] == None or output_dir == None or analysis_file_a == None:
+    if network_config["paths"]["dataset-obverse"] is None or output_dir is None or analysis_file_a is None:
         network_config["paths"]["dataset-obverse"] = ""
     elif network_config["paths"]["dataset-obverse"] != "" and not os.path.isabs(network_config["paths"]["dataset-obverse"]):
         network_config["paths"]["dataset-obverse"] = os.path.join(output_dir, analysis_file_a)
-    if network_config["paths"]["dataset-reverse"] == None or output_dir == None or analysis_file_r == None:
+    if network_config["paths"]["dataset-reverse"] is None or output_dir is None or analysis_file_r is None:
         network_config["paths"]["dataset-reverse"] = ""
     elif network_config["paths"]["dataset-reverse"] != "" and not os.path.isabs(network_config["paths"]["dataset-reverse"]):
         network_config["paths"]["dataset-reverse"] = os.path.join(output_dir, analysis_file_r)
-    if network_config["paths"]["cache_dir"] == None or analysis_files == None:
+    if network_config["paths"]["cache_dir"] is None or analysis_files is None:
         network_config["paths"]["cache_dir"] = ""
     else:
         network_config["paths"]["cache_dir"] = os.path.join(os.path.abspath(network_config["paths"]["cache_dir"]), analysis_files)
-    if not "network_settings" in network_config:
+    if "network_settings" not in network_config:
         network_config["network_settings"] = {}
     network_config["network_settings"]["network_name"] = "sim"
     network_config["network_settings"]["save_network_sna"] = True
@@ -289,11 +376,45 @@ def start_sna_pipeline_all():
     if "run_id" in network_config["network_settings"]:
         del network_config["network_settings"]["run_id"]
 
-    # Start calculation of similarity networks
-    run_multi_sim_net(network_config)
+    try:
+        run_multi_sim_net(network_config)
+    except Exception as e:
+        traceback.print_exc()
+        errors.append(f"Error in run_multi_sim_net: {e}")
 
-    return jsonify({"text": "All SNA Pipelines finished"})
+    # Post-check: Verify that a _sim network was generated and check node coordinates
+    sim_exports = sorted(
+        glob.glob(os.path.join(cache_dir, "*", "graph_export", "*", "networkx_export_sim*.json")),
+        key=os.path.getmtime,
+        reverse=True
+    )
+    if not sim_exports:
+        warnings.append("No similarity network was generated (check edge types and CSV data).")
+    else:
+        with open(sim_exports[0], "r", encoding="utf-8") as f:
+            g_data = json.load(f)
+        nodes = g_data.get("nodes", [])
+        links = g_data.get("links", []) or g_data.get("edges", [])
+        if not nodes:
+            warnings.append("The generated network contains 0 nodes.")
+        elif not links:
+            warnings.append("The generated network contains 0 edges (no matches found).")
 
+        missing_pos = [
+            n.get("id") for n in nodes
+            if n.get("lat") in (None, "") or n.get("lon") in (None, "")
+        ]
+        if nodes and missing_pos:
+            warnings.append(
+                f"Map View notice: {len(missing_pos)} of {len(nodes)} nodes in the generated graph have no coordinates "
+                f"({', '.join(map(str, missing_pos[:8]))})."
+            )
+
+    return jsonify({
+        "text": "All SNA Pipelines finished",
+        "errors": errors,
+        "warnings": warnings
+    })
 
 @app.route("/cluster")
 def cluster_api():
@@ -1199,4 +1320,5 @@ if __name__ == "__main__":
     
     vis_wrapper = VisualizationWrapper(config_manager)
     app.run(host="0.0.0.0", port=5001, debug=True, use_reloader=False)
+
 

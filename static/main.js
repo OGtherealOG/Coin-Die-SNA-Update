@@ -161,6 +161,11 @@ let loadGraphs = async () => {
     }
 
     initMap(graphData, snaMetricsNode, snaMetricsEdge, communities, graphtype, filterEdgeWeight);
+
+    const activeTabId = document.querySelector(".tab.active")?.id;
+    if (activeTabId !== "map-graph-btn") {
+        $("#visualization-info").hide();
+    }
 }
 
 // Delete the selected run
@@ -187,6 +192,7 @@ $(() => {
         if (e.currentTarget.id === "analysis-data-btn") {
             $("#inspector-container").hide();
             $("#filter-bar").hide();
+            $("#visualization-info").hide();
             $("#network-stats").hide();
             $("#download-network").hide();
             $("#network-legend").hide();
@@ -225,6 +231,7 @@ $(() => {
         } else if (e.currentTarget.id === "multilayer-analysis-btn") {
             $("#inspector-container").hide();
             $("#filter-bar").hide();
+            $("#visualization-info").hide();
             $("#network-stats").hide();
             $("#download-network").hide();
             $("#network-legend").hide();
@@ -366,24 +373,39 @@ $(() => {
     $("#start-sna").on("click", async (e) => {
         $("#sna-check").hide();
         $("#sna-spinner").show();
+        $("#change-note").show().html("<label>Running SNA Pipeline...</label>");
+
         const result = await postRequest("snapipelineall", {});
         console.log(result);
-        
-        /* const promisesAvRv = Object.values(timeMap).map(val => postRequest("snapipeline", JSON.stringify({ filterTime: val, filterAvRv: "" })));
-        const responsesAvRv = await Promise.all(promisesAvRv);
-        console.log(responsesAvRv);
 
-        const promisesAv = Object.values(timeMap).map(val => postRequest("snapipeline", JSON.stringify({ filterTime: val, filterAvRv: "a" })));
-        const responsesAv = await Promise.all(promisesAv);
-        console.log(responsesAv);
-
-        const promisesRv = Object.values(timeMap).map(val => postRequest("snapipeline", JSON.stringify({ filterTime: val, filterAvRv: "r" })));
-        const responsesRv = await Promise.all(promisesRv);
-        console.log(responsesRv); */
-        
         $("#sna-spinner").hide();
-        $("#sna-check").show();
-        $("#change-note").hide();
+
+        const errors = (result && result.errors) ? result.errors : [];
+        const warnings = (result && result.warnings) ? result.warnings : [];
+
+        if (errors.length === 0 && warnings.length === 0) {
+            $("#sna-check").show();
+            $("#change-note").show().html(
+                `<label style="color: #2e7d32;"><b>SNA Pipeline completed successfully.</b> No issues found with paths, CSV, or coordinates.</label>`
+            );
+        } else {
+            if (errors.length === 0) {
+                $("#sna-check").show();
+            }
+            let html = "";
+            if (errors.length > 0) {
+                html += `<label style="color: #c62828;"><b>Errors during network creation:</b></label><ul>`;
+                errors.forEach(err => { html += `<li style="color: #c62828;">${err}</li>`; });
+                html += `</ul>`;
+            }
+            if (warnings.length > 0) {
+                html += `<label style="color: #ef6c00;"><b>Warnings / detected issues during network creation:</b></label><ul>`;
+                warnings.forEach(warn => { html += `<li>${warn}</li>`; });
+                html += `</ul>`;
+            }
+            $("#change-note").show().html(html);
+        }
+
         await initRunFilter("#runId-container");
         await initRunFilter("#runId-multilayer-container");
         loadGraphs();
@@ -493,4 +515,3 @@ $(async () => {
 
 
 export { openInspector, openInspectorFs, loadGraphs }
-

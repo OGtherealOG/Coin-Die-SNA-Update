@@ -31,14 +31,40 @@ function similarity_mapGraph(
     const links = data.edges.map(d => ({ ...d }));
     const fsNodes = data.nodes.map(d => ({ ...d }));
 
-    const missingCoordinates = fsNodes.some(n => !("lat" in n) || !("lon" in n));
-    if (missingCoordinates) {
+    // Alle Kanten vorhalten, damit der Slider im Panel stufenlos von 0.00 bis 1.00 filtern kann
+    const allLinks = data.edges.map(d => ({ ...d }));
+    const allNodes = data.nodes.map(d => ({ ...d }));
+
+    const hasValidCoords = n =>
+        n.lat !== undefined && n.lat !== null && n.lat !== "" && !Number.isNaN(Number(n.lat)) &&
+        n.lon !== undefined && n.lon !== null && n.lon !== "" && !Number.isNaN(Number(n.lon));
+
+    const fsNodes = allNodes.filter(hasValidCoords);
+    const missingNodes = allNodes.filter(n => !hasValidCoords(n));
+
+    if (fsNodes.length === 0) {
         $("#visualization-info").show();
-        $("#visualization-info").html("<label style='padding:4px'>Nodes have no coordinates. Use 'Force Graph' view.</label>");
+        $("#visualization-info").html("<label style='padding:4px; color:#c62828;'>None of the nodes have coordinates. Use 'Force Graph' view.</label>");
         console.log("Network has no coordinates. Use 'Force Graph' view");
         return;
     }
-    $("#visualization-info").hide();
+
+    const validNodeIds = new Set(fsNodes.map(n => String(n.id)));
+    const links = allLinks.filter(e => {
+        const s = String(typeof e.source === "object" ? e.source.id : e.source);
+        const t = String(typeof e.target === "object" ? e.target.id : e.target);
+        return validNodeIds.has(s) && validNodeIds.has(t);
+    });
+
+    if (missingNodes.length > 0) {
+        const missingNames = missingNodes.map(n => n.node_name || n.id).join(", ");
+        $("#visualization-info").show();
+        $("#visualization-info").html(
+            `<label style='padding:4px; color:#ef6c00;'><b>Map warning:</b> ${missingNodes.length} node(s) hidden due to missing coordinates: ${missingNames}</label>`
+        );
+    } else {
+        $("#visualization-info").hide();
+    }
 
     let minLat = Infinity;
     let minLon = Infinity;

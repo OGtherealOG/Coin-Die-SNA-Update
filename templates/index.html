@@ -63,19 +63,20 @@
             <div id="map-container" style="height: 100vh; width: 100%; z-index: 2;"></div>
             <div id="analysis-data-container"
                 style="height: 100vh; width: 100%; z-index: 1; padding: 64px 32px 32px 32px; overflow: scroll; display: none;">
-                <div class="flex" style="justify-content: space-between;">
+                <div class="flex" style="justify-content: space-between; align-items: center;">
                     <h2 style="margin-bottom: 8px;">Analysis Data</h2>
-					<div>
-						<div>
-							<button class="plain" id="sna-pipeline-settings" style="padding: 6px 12px;"><i
-									class="fa-solid fa-gear" style="padding-right:4px"></i>Network configuration & filter</button>
-							<i class="fa-solid fa-spinner fa-spin" id="sna-spinner" style="display: none;"></i>
-							<i class="fa-solid fa-check" id="sna-check" style="display: none;"></i>
-							<button class="primary" id="start-sna">Start SNA Pipeline</button>
-						</div>
-						<div id="change-note" style="margin-top:8px"></div>
-					</div>
+                    <div class="flex" style="align-items: center; gap: 8px;">
+                        <button class="plain" id="sna-pipeline-settings" style="padding: 6px 12px;"><i
+                                class="fa-solid fa-gear" style="padding-right:4px"></i>Network configuration & filter</button>
+                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 20px;">
+                            <i class="fa-solid fa-spinner fa-spin" id="sna-spinner" style="display: none;"></i>
+                            <i class="fa-solid fa-check" id="sna-check" style="display: none;"></i>
+                        </span>
+                        <button class="primary" id="start-sna">Start SNA Pipeline</button>
+                    </div>
                 </div>
+                <div id="change-note" style="margin-top: 8px;"></div>
+                <div id="sna-diagnostics" style="margin-top: 10px;"></div>
                 <p>
                     Coin die data is expected to be in form of a json file containing coin id and die id (string or
                     numeric) as key value pairs, e.g. {"coinid2372": "die25", ...}. Select which one should be used as

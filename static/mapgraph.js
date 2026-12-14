@@ -31,9 +31,44 @@ function mapGraph(
     const colorLinks = d3.scaleOrdinal(d3.quantize(d3.interpolateTurbo, communities.length + 1));
     const flightColorScale = d3.scaleSequential(d3.interpolateYlOrRd).domain([1, 150]);
 
-    const links = data.edges.map(d => ({ ...d }));
+    const allLinks = data.edges.map(d => ({ ...d }));
     const nodes = data.nodes.map(d => ({ ...d })).filter(d => d.type == "Cluster");
-    const fsNodes = data.nodes.map(d => ({ ...d })).filter(d => d.type == "Findspot");
+    const allFsNodes = data.nodes.map(d => ({ ...d })).filter(d => d.type == "Findspot");
+
+    const hasValidFsCoords = n =>
+        Array.isArray(n.findspot_coordinates) &&
+        n.findspot_coordinates.length >= 2 &&
+        n.findspot_coordinates[0] !== null && n.findspot_coordinates[0] !== "" && !Number.isNaN(Number(n.findspot_coordinates[0])) &&
+        n.findspot_coordinates[1] !== null && n.findspot_coordinates[1] !== "" && !Number.isNaN(Number(n.findspot_coordinates[1]));
+
+    const fsNodes = allFsNodes.filter(hasValidFsCoords);
+    const missingFsNodes = allFsNodes.filter(n => !hasValidFsCoords(n));
+
+    if (allFsNodes.length > 0 && fsNodes.length === 0) {
+        $("#visualization-info").show();
+        $("#visualization-info").html("<label style='padding:4px; color:#c62828;'>None of the findspots have coordinates. Use 'Force Graph' view.</label>");
+        return;
+    }
+
+    if (missingFsNodes.length > 0) {
+        const missingNames = missingFsNodes.map(n => n.label || n.node_name || n.id).join(", ");
+        $("#visualization-info").show();
+        $("#visualization-info").html(
+            `<label style='padding:4px; color:#ef6c00;'><b>Map warning:</b> ${missingFsNodes.length} findspot(s) hidden due to missing coordinates: ${missingNames}</label>`
+        );
+    } else {
+        $("#visualization-info").hide();
+    }
+
+    const validNodeIds = new Set([
+        ...nodes.map(n => String(n.id)),
+        ...fsNodes.map(n => String(n.id))
+    ]);
+    const links = allLinks.filter(e => {
+        const s = String(typeof e.source === "object" ? e.source.id : e.source);
+        const t = String(typeof e.target === "object" ? e.target.id : e.target);
+        return validNodeIds.has(s) && validNodeIds.has(t);
+    });
 
     fsNodes.forEach(node => {
         if (node.findspot_coordinates) {

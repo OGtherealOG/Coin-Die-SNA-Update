@@ -28,10 +28,6 @@ function similarity_mapGraph(
     const colorCommunities = d3.scaleOrdinal(d3.quantize(turbo, communities.length + 1));
 
     // Alle Kanten vorhalten, damit der Slider im Panel stufenlos von 0.00 bis 1.00 filtern kann
-    const links = data.edges.map(d => ({ ...d }));
-    const fsNodes = data.nodes.map(d => ({ ...d }));
-
-    // Alle Kanten vorhalten, damit der Slider im Panel stufenlos von 0.00 bis 1.00 filtern kann
     const allLinks = data.edges.map(d => ({ ...d }));
     const allNodes = data.nodes.map(d => ({ ...d }));
 

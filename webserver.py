@@ -1314,6 +1314,256 @@ def edge_details():
     edge_data["common_clusters"] = common_reasons
     return jsonify(edge_data)
 
+
+@app.route("/dataprofile")
+def data_profile():
+    import html
+    import math
+    import pandas as pd
+
+    csv_path = config_manager.config.get("paths", {}).get("findspot_data", "")
+    if not csv_path or not os.path.isfile(csv_path):
+        return f"CSV file not found: '{csv_path}'", 404
+
+    with open(csv_path, "r", encoding="utf-8", errors="replace") as f:
+        first_line = f.readline()
+    sep = ";" if first_line.count(";") > first_line.count(",") else ","
+    df = pd.read_csv(csv_path, sep=sep)
+    df.columns = [str(c).strip() for c in df.columns]
+
+    n_rows, n_cols = df.shape
+    n_dupes = int(df.duplicated().sum())
+    n_missing_cells = int(df.isna().sum().sum())
+    total_cells = max(n_rows * n_cols, 1)
+    missing_pct = (n_missing_cells / total_cells) * 100
+
+    alerts = []
+    column_cards = []
+
+    if n_dupes > 0:
+        alerts.append(("warn", f"<b>{n_dupes}</b> duplicate row(s) detected."))
+
+    for col in df.columns:
+        s = df[col]
+        miss = int(s.isna().sum())
+        miss_p = (miss / max(n_rows, 1)) * 100
+        nunique = int(s.nunique(dropna=True))
+
+        if miss > 0:
+            alerts.append(("warn", f"<b>{html.escape(col)}:</b> {miss} missing value(s) ({miss_p:.1f}%)."))
+        if nunique <= 1 and n_rows > 1:
+            alerts.append(("info", f"<b>{html.escape(col)}:</b> constant value across all rows."))
+
+        # Check if column is numeric (also handle comma decimal separators)
+        s_clean = s.dropna()
+        if pd.api.types.is_numeric_dtype(s):
+            num_s = s.dropna().astype(float)
+        else:
+            parsed = pd.to_numeric(
+                s_clean.astype(str).str.strip().str.replace(",", ".", regex=False),
+                errors="coerce"
+            )
+            num_s = parsed.dropna() if len(s_clean) > 0 and parsed.notna().mean() >= 0.8 else pd.Series(dtype=float)
+
+        if len(num_s) >= 4:
+            mean_v = float(num_s.mean())
+            std_v = float(num_s.std(ddof=1))
+            min_v = float(num_s.min())
+            max_v = float(num_s.max())
+            q1 = float(num_s.quantile(0.25))
+            median_v = float(num_s.median())
+            q3 = float(num_s.quantile(0.75))
+            iqr = q3 - q1
+
+            # Outliers via 1.5 * IQR
+            low_bound = q1 - 1.5 * iqr
+            high_bound = q3 + 1.5 * iqr
+            outliers = int(((num_s < low_bound) | (num_s > high_bound)).sum()) if iqr > 0 else 0
+            if outliers > 0:
+                alerts.append(("warn", f"<b>{html.escape(col)}:</b> {outliers} statistical outlier(s) detected (IQR)."))
+
+            # Skewness, Kurtosis & Bimodality Coefficient (BC)
+            skew_v = float(num_s.skew())
+            kurt_v = float(num_s.kurt())  # excess kurtosis (normal = 0)
+            n = len(num_s)
+            bc = None
+            if not math.isnan(skew_v) and not math.isnan(kurt_v) and n > 3:
+                denom = kurt_v + 3.0 * ((n - 1) ** 2) / ((n - 2) * (n - 3))
+                if denom > 0:
+                    bc = (skew_v ** 2 + 1.0) / denom
+                    if bc > 0.555 and nunique >= 5:
+                        alerts.append((
+                            "danger",
+                            f"<b>{html.escape(col)}:</b> Possible <b>bimodal / camel-hump distribution</b> "
+                            f"(Bimodality Coefficient = {bc:.3f} &gt; 0.555, Kurtosis = {kurt_v:.2f})."
+                        ))
+            if not math.isnan(skew_v) and abs(skew_v) > 1.5:
+                alerts.append(("info", f"<b>{html.escape(col)}:</b> strongly skewed distribution (Skewness = {skew_v:.2f})."))
+
+            # Build SVG Histogram (12 bins) with start-value label under each bar
+            bins = 12
+            if max_v > min_v:
+                bin_edges = [min_v + i * (max_v - min_v) / bins for i in range(bins + 1)]
+                counts = [0] * bins
+                for val in num_s:
+                    idx = int((val - min_v) / (max_v - min_v) * bins)
+                    counts[min(idx, bins - 1)] += 1
+            else:
+                bin_edges = [min_v, max_v]
+                counts = [len(num_s)]
+
+            max_c = max(counts) or 1
+            plot_w, plot_h, pad_l, pad_t = 240, 62, 22, 16
+            bar_w = plot_w / max(len(counts), 1)
+            mid_v = (min_v + max_v) / 2
+
+            bars_svg = (
+                f'<line x1="{pad_l}" y1="{pad_t}" x2="{pad_l}" y2="{pad_t + plot_h}" stroke="#ccc" stroke-width="1"/>'
+                f'<line x1="{pad_l}" y1="{pad_t + plot_h}" x2="{pad_l + plot_w}" y2="{pad_t + plot_h}" stroke="#ccc" stroke-width="1"/>'
+                f'<text x="{pad_l - 4}" y="{pad_t + 6}" text-anchor="end" font-size="9" fill="#666">{max_c}</text>'
+                f'<text x="{pad_l - 4}" y="{pad_t + plot_h}" text-anchor="end" font-size="9" fill="#666">0</text>'
+            )
+
+            for i, c in enumerate(counts):
+                h = (c / max_c) * plot_h
+                x = pad_l + i * bar_w + 1
+                y = pad_t + plot_h - h
+                b_start = bin_edges[i] if len(bin_edges) > i + 1 else min_v
+                b_end = bin_edges[i + 1] if len(bin_edges) > i + 1 else max_v
+                cx = x + (bar_w - 2) / 2
+
+                bars_svg += (
+                    f'<rect x="{x:.1f}" y="{y:.1f}" width="{max(bar_w - 2, 1):.1f}" height="{h:.1f}" fill="#2b8cbe" rx="2">'
+                    f'<title>Range: {b_start:.2f} – {b_end:.2f} | Count: {c}</title></rect>'
+                )
+                # Count directly above non-empty bars
+                if c > 0:
+                    bars_svg += (
+                        f'<text x="{cx:.1f}" y="{y - 3:.1f}" text-anchor="middle" '
+                        f'font-size="8.5" fill="#333">{c}</text>'
+                    )
+                # Start value directly below every bar
+                label_val = f"{b_start:.0f}" if abs(max_v - min_v) >= 10 else f"{b_start:.1f}"
+                bars_svg += (
+                    f'<text x="{cx:.1f}" y="{pad_t + plot_h + 11:.1f}" text-anchor="middle" '
+                    f'font-size="7.5" fill="#777">{label_val}</text>'
+                )
+
+            bc_badge = (
+                f'<span class="badge danger">Bimodal? BC={bc:.2f}</span>'
+                if bc is not None and bc > 0.555 and nunique >= 5
+                else (f'<span class="badge ok">BC={bc:.2f}</span>' if bc is not None else "")
+            )
+
+            column_cards.append(f"""
+            <div class="card">
+                <div class="card-head">
+                    <h3>{html.escape(col)} <span class="type">numeric</span></h3>
+                    <div>{bc_badge}</div>
+                </div>
+                <div class="card-body">
+                    <table class="stats">
+                        <tr><td>Unique</td><td>{nunique}</td><td>Mean</td><td>{mean_v:.3f}</td></tr>
+                        <tr><td>Missing</td><td>{miss} ({miss_p:.1f}%)</td><td>Std Dev</td><td>{std_v:.3f}</td></tr>
+                        <tr><td>Min / Max</td><td>{min_v:.3f} / {max_v:.3f}</td><td>Median</td><td>{median_v:.3f}</td></tr>
+                        <tr><td>Skewness</td><td>{skew_v:.3f}</td><td>Kurtosis</td><td>{kurt_v:.3f}</td></tr>
+                        <tr><td>Outliers (IQR)</td><td>{outliers}</td><td>Q1 / Q3</td><td>{q1:.3f} / {q3:.3f}</td></tr>
+                    </table>
+                    <div class="chart-box">
+                        <svg width="268" height="96" viewBox="0 0 268 96">{bars_svg}</svg>
+                        <div class="chart-axis" style="padding-left:22px;">
+                            <span>{min_v:.2f}</span><span>Mid: {mid_v:.2f}</span><span>{max_v:.2f}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            """)
+        else:
+            top_vals = s_clean.astype(str).value_counts().head(5)
+            rows_html = "".join(
+                f'<tr><td>{html.escape(str(k)[:40])}</td><td style="text-align:right">{v} ({v/max(len(s_clean),1)*100:.1f}%)</td></tr>'
+                for k, v in top_vals.items()
+            ) or '<tr><td colspan="2"><i>No values</i></td></tr>'
+
+            column_cards.append(f"""
+            <div class="card">
+                <div class="card-head">
+                    <h3>{html.escape(col)} <span class="type">categorical</span></h3>
+                </div>
+                <div class="card-body">
+                    <table class="stats">
+                        <tr><td>Unique</td><td>{nunique}</td><td>Missing</td><td>{miss} ({miss_p:.1f}%)</td></tr>
+                    </table>
+                    <div class="top-vals">
+                        <div class="sub">Top values</div>
+                        <table class="stats">{rows_html}</table>
+                    </div>
+                </div>
+            </div>
+            """)
+
+    alerts_html = "".join(
+        f'<div class="alert {level}">{msg}</div>' for level, msg in alerts
+    ) or '<div class="alert ok">No anomalies or distribution warnings detected.</div>'
+
+    page = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Coin & Findspot Data Profile</title>
+<style>
+  body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 24px 32px; background: #f4f6f8; color: #222; }}
+  h1 {{ margin: 0 0 4px 0; }}
+  .subtitle {{ color: #666; font-size: 13px; margin-bottom: 20px; }}
+  .summary {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }}
+  .kpi {{ background: #fff; padding: 14px 16px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }}
+  .kpi .val {{ font-size: 24px; font-weight: 700; color: #2b8cbe; }}
+  .kpi .lbl {{ font-size: 12px; color: #666; }}
+  .alerts {{ background: #fff; padding: 14px 16px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 20px; }}
+  .alert {{ padding: 6px 10px; border-radius: 4px; margin-top: 6px; font-size: 13px; border-left: 4px solid #ccc; background: #fafafa; }}
+  .alert.danger {{ border-left-color: #c62828; background: #fdecea; }}
+  .alert.warn {{ border-left-color: #ef6c00; background: #fff4e5; }}
+  .alert.info {{ border-left-color: #2b8cbe; background: #e8f4fa; }}
+  .alert.ok {{ border-left-color: #2e7d32; background: #e8f5e9; }}
+  .grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 14px; }}
+  .card {{ background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 14px 16px; }}
+  .card-head {{ display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 10px; }}
+  .card-head h3 {{ margin: 0; font-size: 15px; }}
+  .type {{ font-size: 11px; font-weight: 500; color: #666; background: #eef1f4; padding: 2px 6px; border-radius: 4px; margin-left: 6px; }}
+  .badge {{ font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 10px; }}
+  .badge.danger {{ background: #fdecea; color: #c62828; }}
+  .badge.ok {{ background: #e8f5e9; color: #2e7d32; }}
+  .card-body {{ display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }}
+  .stats {{ border-collapse: collapse; font-size: 12px; flex: 1; min-width: 210px; }}
+  .stats td {{ padding: 3px 6px; border-bottom: 1px solid #f0f0f0; }}
+  .stats td:nth-child(odd) {{ color: #666; }}
+  .chart-box {{ display: flex; flex-direction: column; align-items: stretch; }}
+  .chart-axis {{ display: flex; justify-content: space-between; font-size: 10px; color: #777; }}
+  .sub {{ font-size: 11px; font-weight: 600; color: #555; margin: 4px 0; }}
+  .top-vals {{ flex: 1; min-width: 200px; }}
+</style>
+</head>
+<body>
+  <h1>Coin &amp; Findspot Data Profile</h1>
+  <div class="subtitle">Source: {html.escape(csv_path)}</div>
+  <div class="summary">
+    <div class="kpi"><div class="val">{n_rows}</div><div class="lbl">Rows</div></div>
+    <div class="kpi"><div class="val">{n_cols}</div><div class="lbl">Columns</div></div>
+    <div class="kpi"><div class="val">{missing_pct:.1f}%</div><div class="lbl">Missing cells ({n_missing_cells})</div></div>
+    <div class="kpi"><div class="val">{n_dupes}</div><div class="lbl">Duplicate rows</div></div>
+  </div>
+  <div class="alerts">
+    <strong>Alerts &amp; Distribution Checks ({len(alerts)})</strong>
+    {alerts_html}
+  </div>
+  <div class="grid">
+    {''.join(column_cards)}
+  </div>
+</body>
+</html>"""
+
+    return page
+
 if __name__ == "__main__":
     config_manager = ConfigManager('Coin-Die-SNA-Interface/config/config.json')
     cache_dir = config_manager.config["paths"]["cache_dir"]
